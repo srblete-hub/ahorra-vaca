@@ -69,14 +69,18 @@ class MainActivity : FragmentActivity() {
         }
         // El extracto del banco compartido o abierto con la app: se lee y se abre su revisión.
         if (intent?.action == android.content.Intent.ACTION_SEND || intent?.action == android.content.Intent.ACTION_VIEW) {
-            val uri = if (intent.action == android.content.Intent.ACTION_VIEW) intent.data
-                else androidx.core.content.IntentCompat.getParcelableExtra(intent, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java)
-            val type = intent.type ?: uri?.let { contentResolver.getType(it) } ?: ""
-            val name = uri?.lastPathSegment.orEmpty().lowercase()
-            val sheet = "spreadsheet" in type || "ms-excel" in type || "csv" in type || "comma-separated" in type || name.endsWith(".xlsx") || name.endsWith(".csv")
+            // Algunas apps (como la del banco) pasan el archivo en ClipData en vez de EXTRA_STREAM.
+            val uri = (if (intent.action == android.content.Intent.ACTION_VIEW) intent.data
+                else androidx.core.content.IntentCompat.getParcelableExtra(intent, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java))
+                ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            val type = (intent.type ?: uri?.let { contentResolver.getType(it) } ?: "").lowercase()
+            val name = (uri?.let { displayName(it) } ?: uri?.lastPathSegment).orEmpty().lowercase()
+            val sheet = "spreadsheet" in type || "ms-excel" in type || "excel" in type || "csv" in type || "comma-separated" in type ||
+                name.endsWith(".xlsx") || name.endsWith(".xls") || name.endsWith(".csv") || (type == "application/octet-stream" && uri != null)
             if (uri != null && sheet) {
-                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-                appVm.sharedStatement.value = bytes?.let { it to name }
+                // Si no se puede leer, se manda vacío: la app enseña por qué en vez de quedarse callada.
+                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: ByteArray(0)
+                appVm.sharedStatement.value = bytes to name
                 return
             }
         }
@@ -97,6 +101,11 @@ class MainActivity : FragmentActivity() {
             appVm.receiveShared(com.caudal.finanzas.domain.SharedReader.read(text, today) ?: com.caudal.finanzas.domain.SharedEntry(null, "", today))
         }
     }
+
+    /** El nombre real del archivo compartido ("movimientos.xls"). */
+    private fun displayName(uri: android.net.Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull()
 
     override fun onStop() {
         super.onStop()

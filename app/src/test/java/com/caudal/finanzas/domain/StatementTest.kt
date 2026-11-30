@@ -105,4 +105,31 @@ class StatementTest {
         val imported = Expense(3, 1, 23.45, "COMPRA TARJ MERCADONA", d.plusDays(1).toEpochDay(), sourceApp = "Extracto")
         assertEquals(listOf(imported), StatementMatcher.repeatedExpenses(listOf(card, imported)))
     }
+
+    @Test fun availableTodaySubtractsHeldPayments() {
+        val d = LocalDate.of(2026, 11, 28)
+        val rows = listOf(StatementRow(d, "MERCADONA", -20.0, 1000.0), StatementRow(d.minusDays(1), "NOMINA", 1500.0, 1020.0))
+        val inStatement = Expense(1, 1, 20.0, "Mercadona", d.toEpochDay(), accountId = 1, fromCard = true)
+        val held = Expense(2, 1, 35.5, "Zara", d.plusDays(2).toEpochDay(), accountId = 1, fromCard = true) // aún no sale en el extracto
+        val otherAccount = Expense(3, 1, 10.0, "Bar", d.plusDays(1).toEpochDay(), accountId = 9)
+        val c = StatementMatcher.compare(rows, listOf(inStatement, held, otherAccount), emptyList(), emptyList(), accountId = 1, today = d.plusDays(2))
+        assertEquals(1000.0, c.lastBalance!!, 0.001)
+        assertEquals(listOf(held), c.pending)
+        assertEquals(964.5, c.availableToday!!, 0.001)
+        // Si el archivo pone su "Saldo disponible", manda ese.
+        val c2 = StatementMatcher.compare(rows, listOf(inStatement, held), emptyList(), emptyList(), accountId = 1, declaredAvailable = 970.0, today = d.plusDays(2))
+        assertEquals(970.0, c2.availableToday!!, 0.001)
+    }
+
+    @Test fun declaredAvailableAndHtmlXls() {
+        val html = """<html><body><table>
+            <tr><td>Saldo disponible:</td><td>1.234,56 €</td></tr>
+            <tr><th>Fecha Operación</th><th>Concepto</th><th>Importe</th><th>Saldo</th></tr>
+            <tr><td>28/11/2026</td><td>COMPRA ZARA</td><td>-49,95</td><td>1.284,51</td></tr>
+        </table></body></html>"""
+        val f = StatementParser.parseFile(html.toByteArray(), "movimientos.xls")
+        assertEquals(1, f.rows.size)
+        assertEquals(-49.95, f.rows[0].amount, 0.001)
+        assertEquals(1234.56, f.declaredAvailable!!, 0.001)
+    }
 }

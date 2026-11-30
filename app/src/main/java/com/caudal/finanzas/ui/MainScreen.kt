@@ -167,13 +167,14 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
     val pickStatement = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) { editing = null; return@rememberLauncherForActivityResult }
         val name = uri.lastPathSegment.orEmpty()
-        val rows = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-            ?.let { com.caudal.finanzas.domain.StatementParser.parse(it, name) }.orEmpty()
+        val file = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            ?.let { com.caudal.finanzas.domain.StatementParser.parseFile(it, name) }
+        val rows = file?.rows.orEmpty()
         if (rows.isEmpty()) {
-            editing = null
-            vm.say("No he encontrado movimientos en ese archivo. Prueba con el Excel (.xlsx) o CSV que descarga tu banco.")
+            val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: ByteArray(0)
+            editing = Editing.ImportFailed(com.caudal.finanzas.domain.StatementParser.diagnose(bytes, name))
         } else {
-            importScope.launch { editing = vm.openStatement(rows) }
+            importScope.launch { editing = vm.openStatement(file!!) }
         }
     }
     // Extracto compartido desde otra app ("Compartir → Ahorra, vaca"): directo a la revisión.
@@ -181,9 +182,9 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
     LaunchedEffect(sharedStatement) {
         val (bytes, name) = sharedStatement ?: return@LaunchedEffect
         appVm.sharedStatement.value = null
-        val rows = runCatching { com.caudal.finanzas.domain.StatementParser.parse(bytes, name) }.getOrDefault(emptyList())
-        if (rows.isEmpty()) vm.say("No he encontrado movimientos en ese archivo. Prueba con el Excel (.xlsx) o CSV que descarga tu banco.")
-        else editing = vm.openStatement(rows)
+        val file = runCatching { com.caudal.finanzas.domain.StatementParser.parseFile(bytes, name) }.getOrNull()
+        if (file == null || file.rows.isEmpty()) editing = Editing.ImportFailed(com.caudal.finanzas.domain.StatementParser.diagnose(bytes, name))
+        else editing = vm.openStatement(file)
     }
     LaunchedEffect(editing) {
         if (editing == Editing.ImportPick) pickStatement.launch(arrayOf("text/*", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/octet-stream"))
@@ -439,6 +440,9 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
             Editing.PlanForm -> PlanSheet(settings.planName, settings.planReserve, settings.currency, onSave = { n, a -> vm.setPlan(n, a); close() }, onDismiss = close)
             is Editing.BalanceForm -> BalanceSheet(e.account, settings.currency, onSave = { vm.setBalance(e.account, it); close() }, onDismiss = close)
             Editing.ImportPick -> {}
+            is Editing.ImportFailed -> com.caudal.finanzas.ui.FormSheet("No he podido leer el extracto", close, primary = "Entendido", onPrimary = close) {
+                Text(e.reason, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, color = P.ink)
+            }
             is Editing.ImportReview -> com.caudal.finanzas.ui.screens.ImportStatementSheet(
                 e.compare, accounts,
                 e.accountId ?: accounts.firstOrNull { it.id == settings.cardAccountId }?.id ?: accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK }?.id,

@@ -21,10 +21,58 @@ object StatementParser {
     private val ISO = Regex("^(\\d{4})-(\\d{2})-(\\d{2})")
     private val NUM = Regex("^[-+−]?\\s?[0-9][0-9.,\\s ]*$")
 
-    fun parse(bytes: ByteArray, fileName: String = ""): List<StatementRow> {
+    fun parse(bytes: ByteArray, fileName: String = ""): List<StatementRow> = parseFile(bytes, fileName).rows
+
+    /** Las líneas del extracto y, si lo trae (arriba suele poner "Saldo disponible: …"), el saldo disponible. */
+    fun parseFile(bytes: ByteArray, fileName: String = ""): StatementFile {
+        val table = table(bytes)
+        return StatementFile(fromTable(table), declaredAvailable(table))
+    }
+
+    /** "Saldo disponible" escrito en el archivo (no la columna de saldo de cada operación). */
+    fun declaredAvailable(table: List<List<String>>): Double? = table.take(40).firstNotNullOfOrNull { row ->
+        val i = row.indexOfFirst { norm(it).contains("saldo disponible") || norm(it) == "disponible" }
+        if (i < 0) null else {
+            // El importe puede ir en la misma celda ("Saldo disponible: 1.234,56 €") o en las siguientes.
+            Regex("[-−]?\\d[\\d.,]*").find(row[i].substringAfter(':', ""))?.value?.let(::amount)
+                ?: row.drop(i + 1).firstNotNullOfOrNull { c -> amount(c) }
+        }
+    }
+
+    private fun table(bytes: ByteArray): List<List<String>> {
+        if (bytes.isEmpty()) return emptyList()
         val isZip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
-        val table = if (isZip || fileName.endsWith(".xlsx", true)) xlsx(bytes) else csv(decode(bytes))
-        return fromTable(table)
+        val table = when {
+            isZip -> xlsx(bytes)
+            XlsReader.isXls(bytes) -> XlsReader.read(bytes) // Excel antiguo (.xls)
+            else -> {
+                val text = decode(bytes)
+                // Muchos bancos dan una tabla web con extensión .xls.
+                if (Regex("<t(able|r)[\\s>]", RegexOption.IGNORE_CASE).containsMatchIn(text)) html(text) else csv(text)
+            }
+        }
+        return table
+    }
+
+    /** Tabla HTML (<tr><td>…): lo que exportan algunos bancos como "Excel". */
+    fun html(text: String): List<List<String>> =
+        Regex("<tr[^>]*>(.*?)</tr>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).findAll(text).map { tr ->
+            Regex("<t[dh][^>]*>(.*?)</t[dh]>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).findAll(tr.groupValues[1]).map { td ->
+                unescape(td.groupValues[1].replace(Regex("<[^>]+>"), " ").replace("&nbsp;", " ").replace("&#160;", " ")).replace(Regex("\\s+"), " ").trim()
+            }.toList()
+        }.filter { it.isNotEmpty() }.toList()
+
+    /** Por qué no se ha podido leer un archivo, en palabras para el usuario. */
+    fun diagnose(bytes: ByteArray, fileName: String): String {
+        val n = fileName.ifBlank { "el archivo" }
+        val head = String(bytes.copyOf(minOf(bytes.size, 512)), Charsets.ISO_8859_1)
+        return when {
+            bytes.isEmpty() -> "No he podido abrir $n. Prueba a guardarlo primero en el móvil (Descargas) y abrirlo desde el botón + → Importar extracto del banco."
+            head.startsWith("%PDF") -> "$n es un PDF. Descarga los movimientos en Excel desde el banco: el PDF no lo leo."
+            bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() -> "Es un Excel (.xlsx), pero no encuentro las columnas de fecha e importe en su primera hoja."
+            XlsReader.isXls(bytes) -> "Es un Excel antiguo (.xls), pero no encuentro las columnas de fecha e importe en su primera hoja."
+            else -> "No reconozco el formato de $n (${bytes.size / 1024} KB). Prueba con el Excel o el CSV que descarga tu banco."
+        }
     }
 
     /** UTF-8, y si no cuadra, Windows-1252 (muchos bancos exportan así). */
@@ -161,11 +209,20 @@ object StatementParser {
 }
 
 /** Resultado de comparar el extracto con lo apuntado. */
+/** Un extracto leído: sus líneas y el saldo disponible si el archivo lo pone. */
+data class StatementFile(val rows: List<StatementRow>, val declaredAvailable: Double?)
+
 data class StatementCompare(
     val rows: List<StatementRow>,
     val fresh: List<StatementRow>,
     val matched: Int,
     val lastBalance: Double?,
+    /** Pagos de la app en esa cuenta que aún no salen en el extracto: retenidos (se dejan). */
+    val pending: List<Expense> = emptyList(),
+    /** Saldo disponible real de hoy: el que pone el archivo, o el del extracto menos lo retenido. */
+    val availableToday: Double? = null,
+    /** El archivo traía su "Saldo disponible". */
+    val availableDeclared: Boolean = false,
     /** Gastos de una importación anterior que repiten uno que ya estaba apuntado (se pueden quitar). */
     val repeatedExpenses: List<Expense> = emptyList(),
     /** Ingresos repetidos (mismo importe y fechas cercanas): el que se apuntó después. */
@@ -179,10 +236,13 @@ object StatementMatcher {
      */
     const val DAYS = 4
 
-    fun compare(rows: List<StatementRow>, expenses: List<Expense>, incomes: List<Income>, transfers: List<Transfer>): StatementCompare {
-        data class Known(val day: Long, val amount: Double, var used: Boolean = false)
+    fun compare(
+        rows: List<StatementRow>, expenses: List<Expense>, incomes: List<Income>, transfers: List<Transfer>,
+        accountId: Long? = null, declaredAvailable: Double? = null, today: java.time.LocalDate = java.time.LocalDate.now(),
+    ): StatementCompare {
+        data class Known(val day: Long, val amount: Double, var used: Boolean = false, val expenseId: Long? = null)
         // Un evento ("Cine jueves") cuenta pago a pago: la entrada y las palomitas salen sueltas en el banco.
-        val expenseAmounts = expenses.flatMap { e -> Events.parse(e.rawText)?.map { Known(e.epochDay, -it.amount) } ?: listOf(Known(e.epochDay, -e.amount)) }
+        val expenseAmounts = expenses.flatMap { e -> Events.parse(e.rawText)?.map { Known(e.epochDay, -it.amount, expenseId = e.id) } ?: listOf(Known(e.epochDay, -e.amount, expenseId = e.id)) }
         val known = expenseAmounts + incomes.map { Known(it.epochDay, it.amount) } +
             transfers.flatMap { listOf(Known(it.epochDay, -it.amount), Known(it.epochDay, it.amount)) }
         val fresh = mutableListOf<StatementRow>()
@@ -192,7 +252,19 @@ object StatementMatcher {
             val hit = known.filter { !it.used && abs(it.amount - r.amount) < 0.011 && abs(it.day - day) <= DAYS }.minByOrNull { abs(it.day - day) }
             if (hit != null) { hit.used = true; matched++ } else fresh += r
         }
-        return StatementCompare(rows, fresh.sortedByDescending { it.date }, matched, lastBalance(rows), repeatedExpenses(expenses), repeatedIncomes(incomes))
+        // Retenidos: pagos de esa cuenta en la app, de los últimos días del extracto en adelante, que el banco aún no ha cargado.
+        val last = lastBalance(rows)
+        val lastDay = rows.maxOfOrNull { it.date }?.toEpochDay()
+        val used = known.filter { it.used && it.expenseId != null }.mapNotNull { it.expenseId }.toSet()
+        val pending = if (lastDay == null) emptyList() else expenses.filter { e ->
+            e.id !in used && e.sourceApp != "Extracto" && (accountId == null || e.accountId == accountId) &&
+                e.epochDay >= lastDay - DAYS && e.epochDay <= today.toEpochDay()
+        }.sortedByDescending { it.epochDay }
+        val available = declaredAvailable ?: last?.let { it - pending.sumOf { e -> e.amount } }
+        return StatementCompare(
+            rows, fresh.sortedByDescending { it.date }, matched, last, pending, available, declaredAvailable != null,
+            repeatedExpenses(expenses), repeatedIncomes(incomes),
+        )
     }
 
     /**

@@ -561,15 +561,19 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
      * Lee el extracto: lo compara con lo apuntado y, si trae el saldo, lo pone ya en la cuenta del banco
      * (cada vez que subes un extracto, la app queda con lo mismo que el banco). Devuelve la revisión.
      */
-    suspend fun openStatement(rows: List<com.caudal.finanzas.domain.StatementRow>): Editing.ImportReview {
-        val c = compareStatement(rows)
+    suspend fun openStatement(file: com.caudal.finanzas.domain.StatementFile): Editing.ImportReview {
         val accounts = dao.accounts().first()
         val s = prefs.settings.value
         val acc = accounts.firstOrNull { it.id == s.cardAccountId } ?: accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK }
+        // Saldo disponible real de hoy: el del extracto menos lo retenido (pagos de la app que el banco aún no ha cargado).
+        val c = com.caudal.finanzas.domain.StatementMatcher.compare(
+            file.rows, dao.allExpenses().first(), dao.incomes().first(), dao.transfers().first(), acc?.id, file.declaredAvailable,
+        )
         var before: Double? = null
-        if (c.lastBalance != null && acc != null && kotlin.math.abs(acc.balance - c.lastBalance) >= 0.005) {
+        val target = c.availableToday
+        if (target != null && acc != null && kotlin.math.abs(acc.balance - target) >= 0.005) {
             before = acc.balance
-            dao.upsertAccount(acc.copy(balance = c.lastBalance))
+            dao.upsertAccount(acc.copy(balance = target))
         }
         return Editing.ImportReview(c, acc?.id, before)
     }

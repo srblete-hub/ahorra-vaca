@@ -86,18 +86,26 @@ fun ImportStatementSheet(
                 }
             }
         }
-        // El saldo del banco ya se ha puesto en la app al abrir el extracto.
-        if (c.lastBalance != null) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Vaca.Pasto).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, null, Modifier.size(24.dp), tint = Vaca.Prado)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Saldo actualizado al del banco: ${money.format(c.lastBalance)}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Tinta)
-                    Text(
-                        (balanceBefore?.let { "Antes tenías ${money.format(it)} en la app" } ?: "Ya coincidía con la app") + (account?.let { " · ${it.name}" } ?: ""),
-                        fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.7f),
-                    )
+        // El saldo disponible real de hoy ya se ha puesto en la app al abrir el extracto.
+        if (c.availableToday != null) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Vaca.Pasto).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CheckCircle, null, Modifier.size(24.dp), tint = Vaca.Prado)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Saldo disponible hoy: ${money.format(c.availableToday)}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Tinta)
                 }
+                Text(
+                    when {
+                        c.availableDeclared -> "Es el saldo disponible que pone el archivo."
+                        c.pending.isEmpty() -> "Es el saldo del extracto: no hay pagos retenidos."
+                        else -> "Saldo del extracto ${money.format(c.lastBalance ?: 0.0)} − ${money.format(c.pending.sumOf { it.amount })} retenidos " +
+                            "(${c.pending.size} ${if (c.pending.size == 1) "pago" else "pagos"} de la app que aún no salen en el extracto)."
+                    },
+                    fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.8f),
+                )
+                c.pending.take(5).forEach { e -> Text("· ${e.note.ifBlank { "Pago" }} −${money.format(e.amount)}", fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (c.pending.size > 5) Text("y ${c.pending.size - 5} más", fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.8f))
+                Text((balanceBefore?.let { "Antes tenías ${money.format(it)} en la app" } ?: "Ya coincidía con la app") + (account?.let { " · ${it.name}" } ?: ""), fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.7f))
             }
         } else {
             Text("Este extracto no trae el saldo: revisa después que el de la cuenta coincide con el del banco.", fontSize = 12.sp, color = P.muted)

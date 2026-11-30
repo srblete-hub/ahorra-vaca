@@ -543,6 +543,28 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         _messages.emit("Juntado en \"$name\"")
     }
 
+    /**
+     * Añade las líneas del extracto que faltaban. No cambia el saldo de la cuenta: el banco ya las cobró
+     * (y el saldo que tienes puesto ya las incluye).
+     */
+    fun importStatement(rows: List<com.caudal.finanzas.domain.StatementRow>, accountId: Long?) = viewModelScope.launch {
+        val cats = categories.value
+        val history = allExpenses.value
+        var n = 0
+        rows.forEach { r ->
+            val note = com.caudal.finanzas.domain.Merchants.clean(r.concept).ifBlank { r.concept }
+            if (r.amount < 0) {
+                val tag = com.caudal.finanzas.domain.Classifier.classify(note, history)
+                val cat = com.caudal.finanzas.domain.Classifier.bucketFor(tag, cats) ?: cats.firstOrNull { !it.isSavings }?.id ?: return@forEach
+                dao.upsertExpense(Expense(categoryId = cat, amount = -r.amount, note = note, epochDay = r.date.toEpochDay(), accountId = accountId, sourceApp = "Extracto", tag = tag.name, rawText = r.concept.take(300)))
+            } else {
+                dao.upsertIncome(Income(sourceId = null, amount = r.amount, note = note, epochDay = r.date.toEpochDay(), accountId = accountId))
+            }
+            n++
+        }
+        _messages.emit("Añadidos $n movimientos del extracto")
+    }
+
     /** Deshace un evento: vuelven los pagos sueltos, en la misma cuenta y el mismo día. */
     fun splitEvent(e: Expense) = viewModelScope.launch {
         val parts = com.caudal.finanzas.domain.Events.parse(e.rawText) ?: return@launch
@@ -581,6 +603,17 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleReviewedSub(key: String) = prefs.toggleReviewedSub(key)
     fun setBillRemindDays(v: Int) = prefs.setBillRemindDays(v)
     fun setNightSummary(v: Boolean) = prefs.setNightSummary(v)
+    /** Un aviso abajo en la pantalla. */
+    fun say(text: String) = viewModelScope.launch { _messages.emit(text) }
+
+    /** Todos tus gastos e ingresos en un CSV para abrir con Excel. Devuelve el archivo (en la caché, para compartir). */
+    suspend fun exportCsv(dir: java.io.File): java.io.File {
+        val accounts = this.accounts.value
+        val text = com.caudal.finanzas.domain.MovesExport.csv(allExpenses.value, incomes.value) { id -> accounts.firstOrNull { it.id == id }?.name ?: "" }
+        val f = java.io.File(dir, "share").apply { mkdirs() }.let { java.io.File(it, "movimientos-ahorra-vaca.csv") }
+        f.writeText(text, Charsets.UTF_8)
+        return f
+    }
     fun startChallenge(id: String) = prefs.setChallenge("$id|${java.time.LocalDate.now().toEpochDay()}")
     fun dropChallenge() = prefs.setChallenge("")
     fun completeChallenge(c: com.caudal.finanzas.domain.Challenge) = viewModelScope.launch {

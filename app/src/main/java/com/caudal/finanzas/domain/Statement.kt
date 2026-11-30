@@ -1,0 +1,199 @@
+package com.caudal.finanzas.domain
+
+import com.caudal.finanzas.data.Expense
+import com.caudal.finanzas.data.Income
+import com.caudal.finanzas.data.Transfer
+import com.caudal.finanzas.payments.PaymentParser
+import java.io.ByteArrayInputStream
+import java.time.LocalDate
+import java.util.zip.ZipInputStream
+import kotlin.math.abs
+
+/** Una línea del extracto del banco: [amount] negativo = gasto, positivo = ingreso. */
+data class StatementRow(val date: LocalDate, val concept: String, val amount: Double, val balance: Double? = null)
+
+/**
+ * Lee el extracto que descargas de tu banco (CSV o Excel .xlsx) sin IA: busca la fila de títulos
+ * (Fecha, Concepto, Importe, Saldo…) o, si no la hay, deduce las columnas por lo que contienen.
+ */
+object StatementParser {
+    private val DATE = Regex("^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{2,4})$")
+    private val ISO = Regex("^(\\d{4})-(\\d{2})-(\\d{2})")
+    private val NUM = Regex("^[-+−]?\\s?[0-9][0-9.,\\s ]*$")
+
+    fun parse(bytes: ByteArray, fileName: String = ""): List<StatementRow> {
+        val isZip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+        val table = if (isZip || fileName.endsWith(".xlsx", true)) xlsx(bytes) else csv(decode(bytes))
+        return fromTable(table)
+    }
+
+    /** UTF-8, y si no cuadra, Windows-1252 (muchos bancos exportan así). */
+    private fun decode(b: ByteArray): String {
+        val utf = String(b, Charsets.UTF_8)
+        return if ('�' in utf) String(b, charset("windows-1252")) else utf.removePrefix("﻿")
+    }
+
+    fun csv(text: String): List<List<String>> {
+        val lines = text.lines().filter { it.isNotBlank() }
+        if (lines.isEmpty()) return emptyList()
+        val sample = lines.take(20).joinToString("\n")
+        val sep = listOf(';', '\t', ',').maxByOrNull { c -> sample.count { it == c } } ?: ';'
+        return lines.map { line ->
+            val out = mutableListOf<String>(); val cur = StringBuilder(); var q = false
+            var i = 0
+            while (i < line.length) {
+                val c = line[i]
+                when {
+                    c == '"' && q && i + 1 < line.length && line[i + 1] == '"' -> { cur.append('"'); i++ }
+                    c == '"' -> q = !q
+                    c == sep && !q -> { out += cur.toString().trim(); cur.clear() }
+                    else -> cur.append(c)
+                }
+                i++
+            }
+            out += cur.toString().trim()
+            out
+        }
+    }
+
+    /** Excel .xlsx: es un zip con XML. Se lee la primera hoja con sus textos compartidos. */
+    fun xlsx(bytes: ByteArray): List<List<String>> {
+        val files = mutableMapOf<String, String>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                if (e.name == "xl/sharedStrings.xml" || e.name.startsWith("xl/worksheets/sheet")) files[e.name] = z.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+        val shared = Regex("<si>(.*?)</si>", RegexOption.DOT_MATCHES_ALL).findAll(files["xl/sharedStrings.xml"].orEmpty())
+            .map { si -> Regex("<t[^>]*>(.*?)</t>", RegexOption.DOT_MATCHES_ALL).findAll(si.groupValues[1]).joinToString("") { unescape(it.groupValues[1]) } }.toList()
+        val sheet = files.keys.filter { it.startsWith("xl/worksheets/sheet") }.minOrNull()?.let { files[it] } ?: return emptyList()
+        return Regex("<row[^>]*>(.*?)</row>", RegexOption.DOT_MATCHES_ALL).findAll(sheet).map { row ->
+            val cells = sortedMapOf<Int, String>()
+            Regex("<c ([^>]*?)(?:/>|>(.*?)</c>)", RegexOption.DOT_MATCHES_ALL).findAll(row.groupValues[1]).forEach { c ->
+                val attrs = c.groupValues[1]
+                val ref = Regex("r=\"([A-Z]+)\\d+\"").find(attrs)?.groupValues?.get(1) ?: return@forEach
+                val col = ref.fold(0) { acc, ch -> acc * 26 + (ch - 'A' + 1) } - 1
+                val inner = c.groupValues[2]
+                val v = Regex("<v>(.*?)</v>").find(inner)?.groupValues?.get(1)
+                    ?: Regex("<t[^>]*>(.*?)</t>", RegexOption.DOT_MATCHES_ALL).find(inner)?.groupValues?.get(1)
+                cells[col] = when {
+                    "t=\"s\"" in attrs -> v?.toIntOrNull()?.let { shared.getOrNull(it) } ?: ""
+                    else -> unescape(v ?: "")
+                }
+            }
+            val max = (cells.keys.maxOrNull() ?: -1)
+            (0..max).map { cells[it] ?: "" }
+        }.toList()
+    }
+
+    private fun unescape(s: String) = s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
+
+    fun date(raw: String): LocalDate? {
+        val s = raw.trim()
+        DATE.find(s)?.let { m ->
+            val (d, mo, y) = m.destructured
+            val year = y.toInt().let { if (it < 100) 2000 + it else it }
+            return runCatching { LocalDate.of(year, mo.toInt(), d.toInt()) }.getOrNull()
+        }
+        ISO.find(s)?.let { m -> return runCatching { LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) }.getOrNull() }
+        // Excel guarda las fechas como número de días desde 1899-12-30.
+        s.toDoubleOrNull()?.takeIf { it in 30000.0..60000.0 }?.let { return LocalDate.of(1899, 12, 30).plusDays(it.toLong()) }
+        return null
+    }
+
+    fun amount(raw: String): Double? {
+        var s = raw.trim().replace("€", "").replace("EUR", "", ignoreCase = true).replace("−", "-").trim()
+        if (s.isEmpty()) return null
+        val neg = s.startsWith("-") || (s.startsWith("(") && s.endsWith(")"))
+        s = s.trim('-', '+', '(', ')', ' ')
+        if (!NUM.matches(s)) return null
+        // Excel guarda los números con punto decimal ("-23.45"); un CSV español, con coma ("-23,45").
+        val v = if (Regex("^\\d+\\.\\d+$").matches(s)) s.toDoubleOrNull() else PaymentParser.parseNumber(s)
+        return v?.let { if (neg) -it else it }
+    }
+
+    private fun norm(s: String) = Classifier.normalize(s)
+
+    fun fromTable(rows: List<List<String>>): List<StatementRow> {
+        if (rows.isEmpty()) return emptyList()
+        // 1. Fila de títulos: la primera que nombra una fecha y un importe/cargo.
+        val headerIdx = rows.indexOfFirst { r ->
+            val n = r.map(::norm)
+            n.any { "fecha" in it || it == "date" } && n.any { it.contains("importe") || it.contains("cargo") || it.contains("amount") || it.contains("debe") }
+        }
+        var dateCol = -1; var textCol = -1; var amountCol = -1; var outCol = -1; var inCol = -1; var balCol = -1
+        val body: List<List<String>>
+        if (headerIdx >= 0) {
+            val h = rows[headerIdx].map(::norm)
+            dateCol = h.indexOfFirst { it.startsWith("fecha operacion") || it == "fecha" || it.startsWith("f operacion") }.takeIf { it >= 0 } ?: h.indexOfFirst { "fecha" in it || it == "date" }
+            textCol = h.indexOfFirst { listOf("concepto", "descripcion", "movimiento", "detalle", "description", "comercio").any { k -> k in it } }
+            amountCol = h.indexOfFirst { it == "importe" || it.startsWith("importe") || it == "amount" || it == "cantidad" }
+            outCol = h.indexOfFirst { it == "cargo" || it == "cargos" || it == "debe" || it == "gastos" }
+            inCol = h.indexOfFirst { it == "abono" || it == "abonos" || it == "haber" || it == "ingresos" }
+            balCol = h.indexOfFirst { "saldo" in it || it == "balance" }
+            body = rows.drop(headerIdx + 1)
+        } else {
+            // 2. Sin títulos: la columna con fechas, la de números (la de más a la izquierda es el importe, la siguiente el saldo) y la de más texto.
+            body = rows
+            val sample = rows.filter { r -> r.any { date(it) != null } }.take(30)
+            if (sample.isEmpty()) return emptyList()
+            val width = sample.maxOf { it.size }
+            fun share(col: Int, test: (String) -> Boolean) = sample.count { col < it.size && test(it[col]) }.toDouble() / sample.size
+            dateCol = (0 until width).firstOrNull { share(it) { s -> date(s) != null } > 0.7 } ?: return emptyList()
+            val nums = (0 until width).filter { it != dateCol && share(it) { s -> amount(s) != null && date(s) == null } > 0.7 }
+            amountCol = nums.firstOrNull() ?: return emptyList()
+            balCol = nums.getOrNull(1) ?: -1
+            textCol = (0 until width).filter { it != dateCol && it !in nums }.maxByOrNull { c -> sample.sumOf { r -> r.getOrNull(c)?.length ?: 0 } } ?: -1
+        }
+        if (dateCol < 0 || (amountCol < 0 && outCol < 0 && inCol < 0)) return emptyList()
+        return body.mapNotNull { r ->
+            val d = r.getOrNull(dateCol)?.let(::date) ?: return@mapNotNull null
+            val amt = if (amountCol >= 0) r.getOrNull(amountCol)?.let(::amount) else {
+                val o = r.getOrNull(outCol)?.let(::amount)?.let { -abs(it) }
+                val i = r.getOrNull(inCol)?.let(::amount)?.let { abs(it) }
+                o?.takeIf { it != 0.0 } ?: i
+            }
+            if (amt == null || amt == 0.0) return@mapNotNull null
+            StatementRow(d, r.getOrNull(textCol)?.trim().orEmpty().ifBlank { "Movimiento" }, amt, r.getOrNull(balCol)?.let(::amount))
+        }
+    }
+}
+
+/** Resultado de comparar el extracto con lo apuntado. */
+data class StatementCompare(val rows: List<StatementRow>, val fresh: List<StatementRow>, val matched: Int, val lastBalance: Double?)
+
+object StatementMatcher {
+    /**
+     * Cada línea del extracto busca un movimiento apuntado con el mismo importe (±1 céntimo) y fecha cercana
+     * (±3 días: el banco a veces usa la fecha valor). Cada apuntado solo sirve para una línea.
+     */
+    fun compare(rows: List<StatementRow>, expenses: List<Expense>, incomes: List<Income>, transfers: List<Transfer>): StatementCompare {
+        data class Known(val day: Long, val amount: Double, var used: Boolean = false)
+        val known = expenses.map { Known(it.epochDay, -it.amount) } + incomes.map { Known(it.epochDay, it.amount) } +
+            transfers.flatMap { listOf(Known(it.epochDay, -it.amount), Known(it.epochDay, it.amount)) }
+        val fresh = mutableListOf<StatementRow>()
+        var matched = 0
+        rows.sortedBy { it.date }.forEach { r ->
+            val day = r.date.toEpochDay()
+            val hit = known.filter { !it.used && abs(it.amount - r.amount) < 0.011 && abs(it.day - day) <= 3 }.minByOrNull { abs(it.day - day) }
+            if (hit != null) { hit.used = true; matched++ } else fresh += r
+        }
+        // Saldo final: el de la línea más reciente que lo traiga.
+        val last = rows.filter { it.balance != null }.maxByOrNull { it.date }?.balance
+        return StatementCompare(rows, fresh.sortedByDescending { it.date }, matched, last)
+    }
+}
+
+/** Tus movimientos en un CSV que abre Excel (separado por ";", con coma decimal). */
+object MovesExport {
+    fun csv(expenses: List<Expense>, incomes: List<Income>, accountName: (Long?) -> String): String {
+        val es = java.util.Locale.forLanguageTag("es-ES")
+        fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
+        fun n(v: Double) = String.format(es, "%.2f", v)
+        val rows = expenses.map { e -> Triple(e.epochDay, e.createdAt, listOf(LocalDate.ofEpochDay(e.epochDay).toString(), "Gasto", q(e.note), q(e.spendTag().label), q(accountName(e.accountId)), n(-e.amount))) } +
+            incomes.map { i -> Triple(i.epochDay, i.createdAt, listOf(LocalDate.ofEpochDay(i.epochDay).toString(), "Ingreso", q(i.note), q("Ingreso"), q(accountName(i.accountId)), n(i.amount))) }
+        return "﻿Fecha;Tipo;Concepto;Categoría;Cuenta;Importe\n" +
+            rows.sortedWith(compareByDescending<Triple<Long, Long, List<String>>> { it.first }.thenByDescending { it.second }).joinToString("\n") { it.third.joinToString(";") } + "\n"
+    }
+}

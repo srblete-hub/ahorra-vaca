@@ -159,6 +159,23 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
         if (settings.onboardingDone && settings.savingStyle < 0 && editing == null) editing = Editing.ProfileForm
     }
     LaunchedEffect(Unit) { vm.newAchievements.collect { celebrate = celebrate + it } }
+    // Extracto del banco: elegir el archivo, leerlo y compararlo con lo apuntado.
+    val transfersAll by vm.transfers.collectAsStateWithLifecycle()
+    val pickStatement = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) { editing = null; return@rememberLauncherForActivityResult }
+        val name = uri.lastPathSegment.orEmpty()
+        val rows = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            ?.let { com.caudal.finanzas.domain.StatementParser.parse(it, name) }.orEmpty()
+        if (rows.isEmpty()) {
+            editing = null
+            vm.say("No he encontrado movimientos en ese archivo. Prueba con el Excel (.xlsx) o CSV que descarga tu banco.")
+        } else {
+            editing = Editing.ImportReview(com.caudal.finanzas.domain.StatementMatcher.compare(rows, allExpenses, incomes, transfersAll))
+        }
+    }
+    LaunchedEffect(editing) {
+        if (editing == Editing.ImportPick) pickStatement.launch(arrayOf("text/*", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/octet-stream"))
+    }
     // Algo compartido desde otra app (aviso del banco, Tricount, foto de un ticket): se abre el gasto ya rellenado para confirmarlo.
     val shared by appVm.shared.collectAsStateWithLifecycle()
     // Atajos del icono y "+" del widget.
@@ -377,6 +394,14 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
             Editing.AgeForm -> com.caudal.finanzas.ui.screens.AgeSheet(settings.birthYear, onSave = { vm.setBirthYear(it); close() }, onDismiss = close)
             Editing.PlanForm -> PlanSheet(settings.planName, settings.planReserve, settings.currency, onSave = { n, a -> vm.setPlan(n, a); close() }, onDismiss = close)
             is Editing.BalanceForm -> BalanceSheet(e.account, settings.currency, onSave = { vm.setBalance(e.account, it); close() }, onDismiss = close)
+            Editing.ImportPick -> {}
+            is Editing.ImportReview -> com.caudal.finanzas.ui.screens.ImportStatementSheet(
+                e.compare, accounts,
+                accounts.firstOrNull { it.id == settings.cardAccountId }?.id ?: accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK }?.id,
+                onImport = { rows, acc -> vm.importStatement(rows, acc); close() },
+                onSetBalance = { a, b -> vm.setBalance(a, b) },
+                onDismiss = close,
+            )
             Editing.TripForm -> com.caudal.finanzas.ui.screens.TripSheet(settings.currency, onStart = { n, b, d -> vm.startTrip(n, b, d); close() }, onDismiss = close)
             is Editing.BillForm -> BillSheet(
                 e.bill, categories, accounts, settings.currency,

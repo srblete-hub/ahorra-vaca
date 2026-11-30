@@ -1,5 +1,7 @@
 package com.caudal.finanzas.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.Download
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -109,6 +111,7 @@ fun SettingsScreen(appVm: AppViewModel, vm: FinanceViewModel, activity: Fragment
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val exportScope = androidx.compose.runtime.rememberCoroutineScope()
     val biometricAvailable = remember { Biometrics.isAvailable(context) }
     var hasAccess by remember { mutableStateOf(PaymentListenerService.hasAccess(context)) }
     var editName by remember { mutableStateOf(false) }
@@ -249,6 +252,21 @@ fun SettingsScreen(appVm: AppViewModel, vm: FinanceViewModel, activity: Fragment
                         AppSwitch(settings.biometricEnabled && biometricAvailable, enabled = biometricAvailable) { on ->
                             if (on) Biometrics.prompt(activity, "Activar huella", onSuccess = { appVm.setBiometric(true) }, onError = { info = it })
                             else appVm.setBiometric(false)
+                        }
+                    },
+                )
+                Divider()
+                ListRow(
+                    "Exportar mis movimientos",
+                    subtitle = "Todos tus gastos e ingresos en un archivo que abre Excel (CSV)",
+                    leading = { IconTile(Icons.Filled.Download, SeriesColors[2]) },
+                    onClick = {
+                        exportScope.launch {
+                            val f = vm.exportCsv(context.cacheDir)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".share", f)
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/csv")
+                                .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            context.startActivity(android.content.Intent.createChooser(send, "Exportar movimientos"))
                         }
                     },
                 )

@@ -35,6 +35,7 @@ import com.caudal.finanzas.domain.spendTag
 import com.caudal.finanzas.domain.isDebt
 import com.caudal.finanzas.domain.isSaving
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Savings
@@ -97,6 +98,10 @@ sealed interface Editing {
     data class BillForm(val bill: com.caudal.finanzas.data.RecurringBill) : Editing
     /** Empezar un viaje con su presupuesto. */
     data object TripForm : Editing
+    /** Elegir el archivo del extracto del banco. */
+    data object ImportPick : Editing
+    /** Revisar lo que trae el extracto antes de añadirlo. */
+    data class ImportReview(val compare: com.caudal.finanzas.domain.StatementCompare) : Editing
     data class TransferForm(val fromAccountId: Long) : Editing
     data class BalanceForm(val account: Account) : Editing
     /** Escribir gastos como una frase. */
@@ -414,6 +419,7 @@ fun AddChooserSheet(onPick: (Editing) -> Unit, onDismiss: () -> Unit, categories
             Triple(Icons.AutoMirrored.Filled.TrendingUp, "Acción o ETF", "Con su ticker de bolsa"),
             Triple(Icons.Filled.Home, "Gasto fijo", "Alquiler, suscripciones, seguros… cada mes o cada año"),
             Triple(Icons.Filled.Flight, "Modo viaje", "Un presupuesto para el viaje, aparte de tu día a día"),
+            Triple(Icons.Filled.UploadFile, "Importar extracto del banco", "Sube el Excel o CSV del banco y añado lo que falte"),
         )
         options.forEachIndexed { i, (icon, title, sub) ->
             Row(
@@ -433,6 +439,7 @@ fun AddChooserSheet(onPick: (Editing) -> Unit, onDismiss: () -> Unit, categories
                             3 -> Editing.CoinSearch
                             4 -> Editing.StockForm(StockHolding(ticker = "", name = "", shares = 0.0, avgBuyPrice = 0.0))
                             6 -> Editing.TripForm
+                            7 -> Editing.ImportPick
                             else -> Editing.BillForm(newBill(categories, defaultAccount))
                         },
                     )

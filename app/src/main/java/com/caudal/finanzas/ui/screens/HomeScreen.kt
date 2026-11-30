@@ -1,5 +1,6 @@
 package com.caudal.finanzas.ui.screens
 
+import com.caudal.finanzas.ui.pressable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -205,6 +206,7 @@ fun HomeScreen(
     var buyCheck by remember { mutableStateOf<com.caudal.finanzas.domain.BuyCheck?>(null) }
     var pepeAsk by remember { mutableStateOf<String?>(null) }
     var subsOpen by remember { mutableStateOf(false) }
+    var searchFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { vm.refreshIfStale() }
     LaunchedEffect(request, planning != null) {
@@ -263,6 +265,11 @@ fun HomeScreen(
                     Text("En el banco", fontSize = 18.sp, color = P.muted)
                     Spacer(Modifier.height(8.dp))
                     AnimatedAmount(wealth.available, 48.sp, P.ink)
+                    // Dinero de otros que está en tu banco: se ve, pero no cuenta para gastar.
+                    p?.data?.othersHeld?.takeIf { it >= 0.01 }?.let { held ->
+                        val what = com.caudal.finanzas.domain.OthersMoney.what(allIncomes).firstOrNull()
+                        Text("${money.format(held)} son de otros" + (what?.let { " · $it" } ?: "") + " (no cuentan para gastar)", fontSize = 14.sp, color = P.muted)
+                    }
                     // Lo que te queda hoy, en la píldora de pasto de la marca.
                     p?.let { pl -> com.caudal.finanzas.domain.TodayLeft.of(pl.data, com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer)) }?.let { (_, left) ->
                         Spacer(Modifier.height(12.dp))
@@ -370,6 +377,9 @@ fun HomeScreen(
             if (p != null) p.budget?.let { b ->
                 item(key = "tag-limits") { TagLimitsCard(b.items, onEdit = { args.onEdit(Editing.TagLimitForm(it)) }) }
             }
+
+            // ---------- ¿Cuánto llevo gastado en…? ----------
+            item(key = "spend-search") { SpendSearchCard { searchFor = it } }
 
             // ---------- Recibos que pasan en los próximos días ----------
             if (p != null) com.caudal.finanzas.domain.UpcomingBills.of(p.data).takeIf { it.isNotEmpty() }?.let { up ->
@@ -502,6 +512,12 @@ fun HomeScreen(
             ) { pepeAsk = null }
         }
     }
+    searchFor?.let { q ->
+        p?.data?.let { d ->
+            val r = remember(q, d) { com.caudal.finanzas.domain.SpendSearch.of(d, com.caudal.finanzas.domain.SpendSearch.topicFor(q)) }
+            SpendSearchSheet(r, onOpen = { searchFor = null; args.onEdit(Editing.ExpenseForm(it)) }, onDismiss = { searchFor = null })
+        }
+    }
     if (subsOpen) p?.data?.let { d ->
         val subs = com.caudal.finanzas.domain.BillReminders.upcoming(d, d.bills.filter(com.caudal.finanzas.domain.BillReminders::isSubscription))
         val known = d.bills.map { com.caudal.finanzas.domain.Classifier.normalize(it.name) }
@@ -593,7 +609,7 @@ private fun RecentMovesCard(
                     val parts = com.caudal.finanzas.domain.Events.parse(m.e.rawText)
                     ListRow(
                         m.e.note.ifBlank { t.label },
-                        subtitle = listOfNotNull(dayLabel(m.e.epochDay), parts?.let { "${it.size} pagos" }, acc?.let { "de $it" } ?: "sin cuenta", if (m.e.fromCard) "tarjeta" else null).joinToString(" · "),
+                        subtitle = listOfNotNull(dayLabel(m.e.epochDay), if (m.e.notMine) "con dinero de otro" else null, parts?.let { "${it.size} pagos" }, acc?.let { "de $it" } ?: "sin cuenta", if (m.e.fromCard) "tarjeta" else null).joinToString(" · "),
                         onClick = { if (picked.isNotEmpty()) toggle(m.e.id) else onEdit(Editing.ExpenseForm(m.e)) },
                         onLongClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); toggle(m.e.id) },
                         selected = m.e.id in picked,
@@ -605,10 +621,10 @@ private fun RecentMovesCard(
                     val acc = name(m.i.accountId)
                     ListRow(
                         m.i.note.ifBlank { "Ingreso" },
-                        subtitle = listOfNotNull(dayLabel(m.i.epochDay), acc?.let { "a $it" } ?: "ya estaba en el saldo").joinToString(" · "),
+                        subtitle = listOfNotNull(dayLabel(m.i.epochDay), if (m.i.notMine) "no es tuyo" else null, acc?.let { "a $it" } ?: "ya estaba en el saldo").joinToString(" · "),
                         onClick = { onEdit(Editing.IncomeForm(m.i)) },
                         leading = { IconTile(Icons.Filled.Work, P.gain) },
-                        trailing = { AmountTrailing("+" + money.format(m.i.amount), "Ingreso", color = P.gain) },
+                        trailing = { AmountTrailing("+" + money.format(m.i.amount), if (m.i.notMine) "De otro" else "Ingreso", color = if (m.i.notMine) P.muted else P.gain) },
                     )
                 }
                 is Move.Moved -> {
@@ -635,11 +651,11 @@ private fun RecentMovesCard(
                     Text(money.format(sel.sumOf { it.amount }), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = com.caudal.finanzas.ui.Vaca.Leche)
                 }
                 if (sel.size >= 2) Box(
-                    Modifier.clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Pasto).clickable { naming = true }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Pasto).pressable(0.96f) { naming = true }.padding(horizontal = 16.dp, vertical = 8.dp),
                 ) { Text("Juntar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.PradoOscuro) }
                 Spacer(Modifier.width(8.dp))
                 Box(
-                    Modifier.clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Leche).clickable { picked = emptySet() }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Leche).pressable(0.96f) { picked = emptySet() }.padding(horizontal = 16.dp, vertical = 8.dp),
                 ) { Text("Cancelar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Tinta) }
             }
         } else Text(
@@ -766,7 +782,7 @@ fun WhereDidItGoCard(c: com.caudal.finanzas.domain.MonthComparison) {
                     when {
                         kotlin.math.abs(diff) < 1 -> " y has gastado lo mismo."
                         diff > 0 -> ", pero has gastado ${money.format(diff)} más"
-                        else -> " y has gastado ${money.format(-diff)} menos. ¡Bien!"
+                        else -> " y has gastado ${money.format(-diff)} menos."
                     },
                 )
                 if (diff > 0 && ups.isNotEmpty()) append(": " + ups.joinToString(", ") { "${money.format(it.second)} en ${it.first.name.lowercase()}" } + ".")

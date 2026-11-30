@@ -185,7 +185,7 @@ object PulseCalculator {
             Info(
                 "Salud financiera", "${p.healthInRange}/${p.healthTotal}", z,
                 "Cinco indicadores de tu economía: capacidad de ahorro, estabilidad, peso de los gastos fijos, colchón y deudas.",
-                h?.indicators?.joinToString("\n") { "• ${it.name}: ${it.value} — " + when (it.status) { Insights.Status.GOOD -> "bien"; Insights.Status.OK -> "mejorable"; Insights.Status.BAD -> "a vigilar" } } ?: "",
+                h?.indicators?.joinToString("\n") { "• ${it.name}: ${it.value}, " + when (it.status) { Insights.Status.GOOD -> "bien"; Insights.Status.OK -> "mejorable"; Insights.Status.BAD -> "a vigilar" } } ?: "",
                 "Los 5 en verde.",
                 h?.nextStep ?: "",
             )

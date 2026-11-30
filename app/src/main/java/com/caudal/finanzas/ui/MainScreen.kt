@@ -1,5 +1,6 @@
 package com.caudal.finanzas.ui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Newspaper
@@ -173,6 +174,15 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
             editing = Editing.ImportReview(com.caudal.finanzas.domain.StatementMatcher.compare(rows, allExpenses, incomes, transfersAll))
         }
     }
+    // Extracto compartido desde otra app ("Compartir → Ahorra, vaca"): directo a la revisión.
+    val sharedStatement by appVm.sharedStatement.collectAsStateWithLifecycle()
+    LaunchedEffect(sharedStatement) {
+        val (bytes, name) = sharedStatement ?: return@LaunchedEffect
+        appVm.sharedStatement.value = null
+        val rows = runCatching { com.caudal.finanzas.domain.StatementParser.parse(bytes, name) }.getOrDefault(emptyList())
+        if (rows.isEmpty()) vm.say("No he encontrado movimientos en ese archivo. Prueba con el Excel (.xlsx) o CSV que descarga tu banco.")
+        else editing = Editing.ImportReview(com.caudal.finanzas.domain.StatementMatcher.compare(rows, allExpenses, incomes, transfersAll))
+    }
     LaunchedEffect(editing) {
         if (editing == Editing.ImportPick) pickStatement.launch(arrayOf("text/*", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/octet-stream"))
     }
@@ -218,19 +228,47 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
         Box(Modifier.fillMaxSize().appBackground(P)) {
             if (!settings.onboardingDone) {
                 OnboardingScreen(vm, onEdit = { editing = it }, onFinish = { appVm.setOnboardingDone(true); tab = Tab.HOME })
-            } else if (showSettings) {
+            } else {
+            // Qué pantalla se ve, como clave: así la transición sabe si vas hacia dentro o vuelves.
+            val screen = when {
+                showSettings -> "settings"
+                showFuture -> "future"
+                openHolding != null -> "holding:" + openHolding
+                overlay != null -> "overlay:" + overlay!!.name
+                openAccount != null -> "account:" + openAccount
+                else -> "tabs"
+            }
+            val reduce = com.caudal.finanzas.ui.Motion.reduced()
+            androidx.compose.animation.AnimatedContent(
+                targetState = screen,
+                transitionSpec = {
+                    val inMs = com.caudal.finanzas.ui.Motion.ENTER_MS; val outMs = com.caudal.finanzas.ui.Motion.EXIT_MS
+                    if (reduce) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    else if (targetState != "tabs" && (initialState == "tabs" || initialState.length < targetState.length || initialState.startsWith("overlay") && targetState.startsWith("overlay"))) {
+                        // Hacia dentro: entra desde la derecha, lo de detrás se aparta un poco.
+                        (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(inMs)) { it / 4 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(inMs))) togetherWith
+                            (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(outMs)) { -it / 10 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(outMs)))
+                    } else {
+                        // Volver: sale por la derecha, por donde entró.
+                        (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(inMs)) { -it / 10 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(inMs))) togetherWith
+                            (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(outMs)) { it / 4 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(outMs)))
+                    }
+                },
+                label = "pantalla",
+            ) { shown ->
+            if (shown == "settings") {
                 BackHandler { showSettings = false }
                 SettingsScreen(appVm, vm, activity, onBack = { showSettings = false }, onRepeatSetup = { showSettings = false; appVm.setOnboardingDone(false) })
-            } else if (showFuture) {
+            } else if (shown == "future") {
                 BackHandler { showFuture = false }
                 FutureScreen(vm, onEdit = { editing = it }, onBack = { showFuture = false })
-            } else if (openHolding != null) {
+            } else if (shown.startsWith("holding:")) {
                 BackHandler { openHolding = null }
-                com.caudal.finanzas.ui.screens.HoldingDetailScreen(vm, openHolding!!, settings.dayChanges, onEdit = { editing = it }, onBack = { openHolding = null })
-            } else if (overlay != null) {
+                com.caudal.finanzas.ui.screens.HoldingDetailScreen(vm, shown.removePrefix("holding:"), settings.dayChanges, onEdit = { editing = it }, onBack = { openHolding = null })
+            } else if (shown.startsWith("overlay:")) {
                 BackHandler { overlay = null }
                 val onEdit: (Editing) -> Unit = { editing = it }
-                when (overlay!!) {
+                when (Overlay.valueOf(shown.removePrefix("overlay:"))) {
                     Overlay.INSIGHTS -> InsightsScreen(vm, settings, onEdit, onOpen = { overlay = it }, onBack = { overlay = null })
                     Overlay.CHAT -> ChatScreen(vm, onEdit, onBack = { overlay = null })
                     Overlay.SIMULATOR -> SimulatorScreen(vm, onBack = { overlay = Overlay.INSIGHTS })
@@ -239,10 +277,10 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                 Overlay.WRAPPED -> com.caudal.finanzas.ui.screens.WrappedScreen(vm, settings.userName, onBack = { overlay = null })
                 Overlay.NEWS -> com.caudal.finanzas.ui.screens.NewsScreen(vm, onBack = { overlay = null })
                 }
-            } else if (openAccount != null) {
+            } else if (shown.startsWith("account:")) {
                 BackHandler { openAccount = null }
-                AccountScreen(vm, openAccount!!, onEdit = { editing = it }, onBack = { openAccount = null })
-            } else {
+                AccountScreen(vm, shown.removePrefix("account:").toLong(), onEdit = { editing = it }, onBack = { openAccount = null })
+            } else Box(Modifier.fillMaxSize()) {
                 if (tab != Tab.HOME) BackHandler { tab = Tab.HOME }
 
                 val status = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
@@ -266,7 +304,8 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                     onOpen = { overlay = it },
                 )
 
-                when (tab) {
+                androidx.compose.animation.Crossfade(tab, animationSpec = androidx.compose.animation.core.tween(if (reduce) 0 else com.caudal.finanzas.ui.Motion.ENTER_MS), label = "pestaña") { t ->
+                when (t) {
                     Tab.HOME -> HomeScreen(
                         vm, settings, args,
                         onOpenSettings = { showSettings = true }, onStartSetup = { appVm.setOnboardingDone(false) },
@@ -278,8 +317,11 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                     Tab.INVEST -> InvestmentsScreen(vm, args, investKind, settings.dayChanges, onKind = { investKind = it }, onOpenHolding = { openHolding = it })
                     Tab.PROFILE -> ProfileScreen(vm, appVm, settings, args)
                 }
+                }
 
                 BottomBar(tab, settings, onTab = { tab = it }, onAdd = { editing = Editing.Chooser }, modifier = Modifier.align(Alignment.BottomCenter))
+            }
+            }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
         }

@@ -67,6 +67,8 @@ data class Income(
     val epochDay: Long,
     val accountId: Long?,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Dinero de otra persona (te lo pasan para comprarle algo): no es ingreso tuyo ni cuenta para gastar. */
+    @ColumnInfo(defaultValue = "0") val notMine: Boolean = false,
 )
 
 /**
@@ -90,6 +92,8 @@ data class Expense(
     @ColumnInfo(defaultValue = "") val tag: String = "",
     /** Texto de la notificación de la que se apuntó solo (vacío si lo apuntaste tú). */
     @ColumnInfo(defaultValue = "") val rawText: String = "",
+    /** Pagado con dinero de otra persona (las camisetas que te encargaron): no es gasto tuyo. */
+    @ColumnInfo(defaultValue = "0") val notMine: Boolean = false,
 )
 
 /** Un gasto repartido entre [people] personas (tú incluido); [settled] de los demás ya te han pagado. */

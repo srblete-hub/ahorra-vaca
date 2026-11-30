@@ -41,13 +41,17 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 - **Noticias** (icono arriba, junto a Ajustes): estilo TikTok, sin repetir las vistas, botón "¿Cómo me afecta?" (`NewsImpactAnalyzer`, reglas fijas).
 - Botón **+**: transferencia entre cuentas, me deben/debo, gasto, ingreso, cuenta, cripto, acción, gasto fijo, modo viaje, importar extracto del banco.
 - **Extracto del banco** (`domain/Statement.kt`): lee CSV o Excel .xlsx (sin librerías), compara con lo apuntado (mismo importe, ±3 días) y añade lo que falta **sin tocar el saldo**; ofrece poner el saldo final del extracto. No lee PDF. **Exportar**: Ajustes → "Exportar mis movimientos" (CSV para Excel).
+- **Dinero de otros** ("No es para mí" en ingresos, "Pagado con dinero de otro" en gastos, columna `notMine`): no entra en tus números (`OthersMoney`); lo pendiente se resta de lo que puedes gastar y se muestra en "En el banco".
+- **¿Cuánto llevo gastado en…?** (`SpendSearch`): temas con marcas (gasolina, cine…) o texto libre; busca por el comercio, no por la etiqueta.
+- **Compartir el extracto**: el .xlsx/.csv se puede compartir o abrir con la app y va directo a la revisión.
+- **Movimiento** (`ui/Motion.kt`): un tono (pulsar 120 ms, entrar 220, salir 160, muelles sin rebote); `pressable`/`pressScale` en tarjetas y botones; pestañas con fundido; pantallas entran y salen por la derecha; respeta "Quitar animaciones".
 - **Modo viaje** (`Trips`, en `domain/Extras.kt`): lo gastado en los días del viaje cuenta como fijo (`Budgeting.isFixed`) para no desvirtuar la media.
 - También en Inicio: suscripciones, hucha de redondeo (semana cerrada) y retos de la vaca. En Movimientos → Resumen: frente al mes anterior (mismos días).
 - Fuera de la app: widget (`VacaWidget`), atajos del icono (`res/xml/shortcuts.xml`), compartir texto/ticket, y avisos (`BillWatch`, con la alarma de cada hora: cobros, pruebas gratis, poco saldo y resumen de la noche a las 21:00).
 
 ## Código
 - `domain/`: lógica pura (Planning/BankPlan, Budget, Pulse, Signals, Goals, Wrapped, Debts, NewsImpact…). Con pruebas en `app/src/test`.
-- `data/`: Room (versión 9), `Prefs` (SharedPreferences), `PriceService`, `NewsService`.
+- `data/`: Room (versión 10), `Prefs` (SharedPreferences), `PriceService`, `NewsService`.
 - `ui/`: Compose. `MainScreen.kt` gestiona pestañas, overlays (`Overlay`) y hojas (`Editing`).
 - `AppTourTest` (Robolectric + Roborazzi) recorre toda la app y saca capturas en `screenshots/`. Si cambias textos que el recorrido busca, actualízalo.
 

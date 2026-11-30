@@ -38,6 +38,8 @@ data class FinanceData(
     val splits: List<Split> = emptyList(),
     /** Dinero apartado para un plan (no cuenta como disponible para gastar). */
     val planReserve: Double = 0.0,
+    /** Dinero de otros que está en tu banco y aún no has gastado por ellos (no es tuyo para gastar). */
+    val othersHeld: Double = 0.0,
 ) {
     val wealth: Wealth by lazy { Wealth.of(accounts, crypto, stocks) }
     val savingIds: Set<Long> by lazy { categories.filter { it.isSavings }.map { it.id }.toSet() }
@@ -141,7 +143,7 @@ object Insights {
             abs(spentDiff) < 5 -> " y has gastado prácticamente lo mismo."
             spentDiff > 0 -> (if (incomeDiff >= 0) ", pero" else " y") + " has gastado ${fmt(spentDiff)} más" +
                 (if (ups.isNotEmpty()) ": ${joinEs(ups)}." else ".")
-            else -> " y has gastado ${fmt(-spentDiff)} menos" + (if (downs.isNotEmpty()) ", sobre todo ${joinEs(downs)}." else ".") + " ¡Bien!"
+            else -> " y has gastado ${fmt(-spentDiff)} menos" + (if (downs.isNotEmpty()) ", sobre todo ${joinEs(downs)}." else ".")
         }
         return income + spent
     }
@@ -484,4 +486,19 @@ object Insights {
             if (after < 0 && start > 0) start / -after else null,
         )
     }
+}
+
+
+/** Dinero de otros: lo recibido "no es mío" menos lo ya gastado por ellos. Nunca negativo. */
+object OthersMoney {
+    fun held(expenses: List<com.caudal.finanzas.data.Expense>, incomes: List<com.caudal.finanzas.data.Income>): Double =
+        (incomes.filter { it.notMine }.sumOf { it.amount } - expenses.filter { it.notMine }.sumOf { it.amount }).coerceAtLeast(0.0)
+
+    /** Para qué es lo pendiente ("camisetas Juanpa"), lo más reciente primero. */
+    fun what(incomes: List<com.caudal.finanzas.data.Income>): List<String> =
+        incomes.filter { it.notMine }.sortedByDescending { it.createdAt }.map { it.note }.filter { it.isNotBlank() }.distinct()
+
+    /** Tus números sin lo de otros. */
+    fun mine(expenses: List<com.caudal.finanzas.data.Expense>) = expenses.filter { !it.notMine }
+    fun mineIncomes(incomes: List<com.caudal.finanzas.data.Income>) = incomes.filter { !it.notMine }
 }

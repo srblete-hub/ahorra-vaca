@@ -64,6 +64,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Lo que llega al compartir con la app desde otra; [MainScreen] lo abre rellenado. */
     val shared = MutableStateFlow<com.caudal.finanzas.domain.SharedEntry?>(null)
     val readingTicket = MutableStateFlow(false)
+    /** Un extracto del banco compartido con la app: (contenido, nombre del archivo). */
+    val sharedStatement = MutableStateFlow<Pair<ByteArray, String>?>(null)
     /** Qué abrir al entrar desde un atajo o el widget: "add", "pepe" o "subs". */
     val openRequest = MutableStateFlow<String?>(null)
     fun receiveShared(e: com.caudal.finanzas.domain.SharedEntry?) {

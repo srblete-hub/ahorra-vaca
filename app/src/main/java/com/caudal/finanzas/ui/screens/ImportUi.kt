@@ -1,5 +1,6 @@
 package com.caudal.finanzas.ui.screens
 
+import com.caudal.finanzas.ui.pressable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +77,7 @@ fun ImportStatementSheet(
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 accounts.filter { !it.isDebt() }.forEach { a ->
                     val on = a.id == accountId
-                    Box(Modifier.clip(CircleShape).background(if (on) P.brand else P.chip).clickable { accountId = a.id }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Box(Modifier.clip(CircleShape).background(if (on) P.brand else P.chip).pressable(0.96f) { accountId = a.id }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text(a.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (on) P.onBrand else P.ink)
                     }
                 }
@@ -89,7 +90,7 @@ fun ImportStatementSheet(
                     Text("Saldo según el extracto: ${money.format(c.lastBalance)}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Tinta)
                     Text("En la app: ${money.format(account.balance)}", fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.7f))
                 }
-                Box(Modifier.clip(CircleShape).background(Vaca.Prado).clickable { onSetBalance(account, c.lastBalance) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Box(Modifier.clip(CircleShape).background(Vaca.Prado).pressable(0.96f) { onSetBalance(account, c.lastBalance) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text("Ponerlo", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Leche)
                 }
             }

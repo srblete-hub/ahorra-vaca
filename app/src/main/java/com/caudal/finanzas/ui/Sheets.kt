@@ -394,7 +394,7 @@ private fun Choice(text: String, selected: Boolean, onClick: () -> Unit, icon: I
     Row(
         Modifier.clip(CircleShape)
             .background(if (selected) p.brand else p.chip)
-            .clickable(onClick = onClick)
+            .pressable(0.96f, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -423,7 +423,7 @@ fun AddChooserSheet(onPick: (Editing) -> Unit, onDismiss: () -> Unit, categories
         )
         options.forEachIndexed { i, (icon, title, sub) ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.chip).clickable {
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.chip).pressable {
                     onPick(
                         when (i - 2) {
                             -2 -> Editing.TransferForm(defaultAccount ?: accounts.firstOrNull()?.id ?: 0L)
@@ -475,6 +475,7 @@ fun ExpenseSheet(
     onOwed: (() -> Unit)? = null,
     onSplit: (() -> Unit)? = null,
 ) {
+    var notMine by remember { mutableStateOf(initial.notMine) }
     var amount by remember { mutableStateOf(initial.amount.editable()) }
     var note by remember { mutableStateOf(initial.note) }
     var refund by remember { mutableStateOf(refundPending) }
@@ -493,7 +494,7 @@ fun ExpenseSheet(
     FormSheet(
         if (initial.id == 0L) "Nuevo gasto" else if (initial.fromCard) "Gasto detectado" else "Editar gasto",
         onDismiss,
-        onPrimary = { onSave(initial.copy(amount = value!!, note = note.trim(), categoryId = categoryId, accountId = accountId, epochDay = date.toEpochDay(), tag = tag.name)) },
+        onPrimary = { onSave(initial.copy(amount = value!!, note = note.trim(), categoryId = categoryId, accountId = accountId, epochDay = date.toEpochDay(), tag = tag.name, notMine = notMine)) },
         primaryEnabled = value != null && value > 0 && categories.any { it.id == categoryId },
         onDelete = onDelete,
     ) {
@@ -543,6 +544,7 @@ fun ExpenseSheet(
             }
         }
         BigAmountInput(amount, { amount = it }, currencySymbol(currency))
+        SwitchRow("Pagado con dinero de otro", "Lo compraste por encargo con dinero que te pasaron: no cuenta como gasto tuyo", notMine) { notMine = it }
         TextInput(note, { t ->
             note = t
             if (!tagChosen) {
@@ -817,6 +819,7 @@ fun IncomeSheet(
     var accountId by remember { mutableStateOf(initial.accountId) }
     var day by remember { mutableStateOf(LocalDate.ofEpochDay(initial.epochDay).dayOfMonth.toString()) }
     var note by remember { mutableStateOf(initial.note) }
+    var notMine by remember { mutableStateOf(initial.notMine) }
     val date = LocalDate.ofEpochDay(initial.epochDay)
     val loose = source == null
     val value = amount.toAmount()
@@ -825,11 +828,12 @@ fun IncomeSheet(
     FormSheet(
         if (initial.id == 0L) (if (loose) "Nuevo ingreso" else "Cobro de ${source?.name}") else initial.note.ifBlank { "Ingreso" }, onDismiss,
         primary = if (initial.id == 0L && !loose) "Marcar como cobrado" else "Guardar",
-        onPrimary = { onSave(initial.copy(amount = value!!, accountId = accountId, epochDay = date.withDayOfMonth(dayNum!!).toEpochDay(), note = if (loose) note.trim().ifBlank { "Ingreso" } else initial.note)) },
+        onPrimary = { onSave(initial.copy(notMine = notMine, amount = value!!, accountId = accountId, epochDay = date.withDayOfMonth(dayNum!!).toEpochDay(), note = if (loose) note.trim().ifBlank { "Ingreso" } else initial.note)) },
         primaryEnabled = value != null && value > 0 && dayNum != null,
         onDelete = onDelete,
     ) {
         BigAmountInput(amount, { amount = it }, currencySymbol(currency))
+        SwitchRow("No es para mí", "Dinero de otra persona (te lo pasan para comprarle algo): no cuenta como tuyo ni para gastar, pero se ve aparte", notMine) { notMine = it }
         if (loose) TextInput(note, { note = it }, "Concepto (Bizum de Juanpa, venta Wallapop…)")
         if (source?.variable == true) Text("Pon lo que has cobrado de verdad: así la media de los próximos meses será más exacta.", style = MaterialTheme.typography.bodySmall, color = P.muted)
         FieldLabel("Entra en")

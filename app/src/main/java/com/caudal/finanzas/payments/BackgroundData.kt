@@ -18,10 +18,12 @@ object BackgroundData {
         val s = Prefs.get(context).settings.value
         IncomeMath.confirmed = s.expectedIncome
         val dao = FinanceDatabase.get(context).dao()
+        val exp = dao.allExpenses().first()
+        val inc = dao.incomes().first()
         return FinanceData(
             LocalDate.now(), dao.accounts().first(), dao.crypto().first(), dao.stocks().first(), dao.categories().first(),
-            dao.allExpenses().first(), dao.incomes().first(), dao.incomeSources().first(), dao.bills().first(), emptyList(),
-            dao.splits().first(), s.planReserve,
+            com.caudal.finanzas.domain.OthersMoney.mine(exp), com.caudal.finanzas.domain.OthersMoney.mineIncomes(inc), dao.incomeSources().first(), dao.bills().first(), emptyList(),
+            dao.splits().first(), s.planReserve, com.caudal.finanzas.domain.OthersMoney.held(exp, inc),
         )
     }
 

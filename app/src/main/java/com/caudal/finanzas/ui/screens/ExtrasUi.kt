@@ -1,5 +1,6 @@
 package com.caudal.finanzas.ui.screens
 
+import com.caudal.finanzas.ui.pressable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +76,7 @@ private fun Header(icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Co
 @Composable
 private fun Pill(text: String, primary: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.clip(CircleShape).background(if (primary) Vaca.Prado else P.chip).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.clip(CircleShape).background(if (primary) Vaca.Prado else P.chip).pressable(0.96f, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
     ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (primary) Vaca.Leche else P.ink) }
 }
 
@@ -276,7 +277,6 @@ fun TagLimitsCard(items: List<com.caudal.finanzas.domain.TagBudget>, onEdit: (co
     CardBox {
         Column {
             Text("Tus límites del mes", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-            Text("Toca uno para cambiarlo (por ejemplo, ropa 100 € al mes)", fontSize = 14.sp, color = P.muted)
         }
         shown.forEach { b ->
             val frac = if (b.monthly > 0) b.spent / b.monthly else 0.0
@@ -298,3 +298,86 @@ fun TagLimitsCard(items: List<com.caudal.finanzas.domain.TagBudget>, onEdit: (co
         }
     }
 }
+
+// ---------- ¿Cuánto llevo gastado en…? ----------
+
+/** Tarjeta de Inicio: temas a un toque (gasolina, cine…) o escribir cualquier cosa. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun SpendSearchCard(onSearch: (String) -> Unit) {
+    var q by remember { mutableStateOf("") }
+    CardBox {
+        Column {
+            Text("¿Cuánto llevo gastado en…?", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
+            Text("Busca por el comercio, aunque el pago esté mal etiquetado", fontSize = 14.sp, color = P.muted)
+        }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Gasolina", "Cine", "Comida a domicilio", "Café", "Taxi y Uber", "Parking", "Súper", "Ropa").forEach { t ->
+                Box(Modifier.clip(CircleShape).background(P.chip).pressable(0.96f) { onSearch(t) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(t, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = P.ink)
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextInput(q, { q = it }, "O escribe: Zara, palomitas, Juanpa…", Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Pill("Buscar", true) { if (q.isNotBlank()) onSearch(q) }
+        }
+    }
+}
+
+/** Resultado: cuánto este mes, este año y en total, con una barra por mes y los pagos. */
+@Composable
+fun SpendSearchSheet(r: com.caudal.finanzas.domain.SpendSearchResult, onOpen: (com.caudal.finanzas.data.Expense) -> Unit, onDismiss: () -> Unit) {
+    val money = LocalMoney.current
+    val es = Locale.forLanguageTag("es-ES")
+    FormSheet("En ${r.label.lowercase(es)}", onDismiss, primary = "Hecho", onPrimary = onDismiss) {
+        if (r.items.isEmpty()) {
+            Text("No encuentro pagos de esto. Prueba con otra palabra (el nombre del comercio suele funcionar).", fontSize = 16.sp, color = P.ink)
+            return@FormSheet
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Este mes" to r.thisMonth, "Este año" to r.thisYear, "En total" to r.total).forEach { (l, v) ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(P.chip).padding(16.dp)) {
+                    Text(l, fontSize = 12.sp, color = P.muted)
+                    Text(money.format(v), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = P.ink, maxLines = 1)
+                }
+            }
+        }
+        Text(
+            "${r.count} ${if (r.count == 1) "pago" else "pagos"} · media ${money.format(r.average)}" +
+                (r.last?.let { " · el último, el ${java.time.LocalDate.ofEpochDay(it.epochDay).let { d -> "${d.dayOfMonth}/${d.monthValue}" }}" } ?: ""),
+            fontSize = 14.sp, color = P.muted,
+        )
+        // Barras de los últimos 6 meses (el actual resaltado).
+        val max = r.perMonth.maxOfOrNull { it.second }?.takeIf { it > 0 } ?: 1.0
+        Row(Modifier.fillMaxWidth().height(128.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            r.perMonth.forEachIndexed { i, (ym, v) ->
+                val current = i == r.perMonth.lastIndex
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (v > 0) "${Math.round(v)}" else "", fontSize = 11.sp, color = if (current) Vaca.Prado else P.muted)
+                    Box(Modifier.fillMaxWidth().height((72 * v / max).coerceAtLeast(4.0).dp).clip(RoundedCornerShape(8.dp)).background(if (current) Vaca.Prado else P.chip))
+                    Text(ym.month.getDisplayName(TextStyle.SHORT, es).trimEnd('.'), fontSize = 11.sp, color = P.muted, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.chip).padding(vertical = 8.dp)) {
+            r.items.take(40).forEach { e ->
+                val t = e.spendTagSafe()
+                Row(Modifier.fillMaxWidth().clickable { onOpen(e) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.caudal.finanzas.ui.MerchantLogo(e.note, t, 40.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(com.caudal.finanzas.domain.Merchants.clean(e.note).ifBlank { t.label }, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.ink, maxLines = 1)
+                        Text(java.time.LocalDate.ofEpochDay(e.epochDay).let { "${it.dayOfMonth}/${it.monthValue}/${it.year}" } + " · " + t.label, fontSize = 14.sp, color = P.muted)
+                    }
+                    Text("−" + money.format(e.amount), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
+                }
+            }
+            if (r.items.size > 40) Text("y ${r.items.size - 40} más", fontSize = 14.sp, color = P.muted, modifier = Modifier.padding(16.dp))
+        }
+    }
+}
+
+private fun com.caudal.finanzas.data.Expense.spendTagSafe(): com.caudal.finanzas.domain.SpendTag =
+    com.caudal.finanzas.domain.SpendTag.of(tag) ?: com.caudal.finanzas.domain.Classifier.guess(note) ?: com.caudal.finanzas.domain.SpendTag.OTHER

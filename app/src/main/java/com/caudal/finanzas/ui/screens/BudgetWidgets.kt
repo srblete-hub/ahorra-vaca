@@ -143,7 +143,7 @@ fun BudgetWheelCard(b: SpendingBudget, onProfile: (() -> Unit)? = null, onEditTa
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Toca una para fijar cuánto quieres gastar (por semana o por mes); el resto se reparte según tu perfil de ahorrador.", fontSize = 14.sp, color = P.muted)
+        Text("Lo que no fijes se reparte según tu perfil de ahorrador.", fontSize = 14.sp, color = P.muted)
         if (onProfile != null) Text(
             "Cambiar mi perfil de ahorrador", fontSize = 16.sp, color = P.gain, fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onProfile).padding(vertical = 4.dp),

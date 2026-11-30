@@ -1,5 +1,6 @@
 package com.caudal.finanzas.ui.screens
 
+import com.caudal.finanzas.ui.pressable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -147,7 +148,7 @@ fun SubscriptionsSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0 to "No", 1 to "1 día", 2 to "2 días", 3 to "3 días").forEach { (v, label) ->
                 val on = v == remindDays
-                Box(Modifier.clip(CircleShape).background(if (on) P.brand else P.chip).clickable { onRemindDays(v) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Box(Modifier.clip(CircleShape).background(if (on) P.brand else P.chip).pressable(0.96f) { onRemindDays(v) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (on) P.onBrand else P.ink)
                 }
             }
@@ -184,7 +185,7 @@ fun SubscriptionsSheet(
                         Text(r.name, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${money.format(r.last)} cada mes, hacia el día ${r.lastDate.dayOfMonth}", fontSize = 14.sp, color = P.muted)
                     }
-                    Box(Modifier.clip(CircleShape).background(Vaca.Pasto).clickable { onFollow(r) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Box(Modifier.clip(CircleShape).background(Vaca.Pasto).pressable(0.96f) { onFollow(r) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text("Seguir", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.PradoOscuro)
                     }
                 }
@@ -196,13 +197,13 @@ fun SubscriptionsSheet(
         val have = subs.map { it.bill.name.lowercase(ES) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SubscriptionCatalog.ITEMS.filter { it.name.lowercase(ES) !in have }.forEach { item ->
-                Row(Modifier.clip(CircleShape).background(P.chip).clickable { onAdd(item) }.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clip(CircleShape).background(P.chip).pressable(0.96f) { onAdd(item) }.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) { MerchantLogo(item.name, SpendTag.SUBSCRIPTIONS, 24.dp) }
                     Spacer(Modifier.width(8.dp))
                     Text(item.name, fontSize = 14.sp, color = P.ink)
                 }
             }
-            Row(Modifier.clip(CircleShape).background(P.brand).clickable { onAdd(null) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clip(CircleShape).background(P.brand).pressable(0.96f) { onAdd(null) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Add, null, Modifier.size(16.dp), tint = P.onBrand)
                 Spacer(Modifier.width(4.dp))
                 Text("Otra", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = P.onBrand)
@@ -223,6 +224,5 @@ fun SubscriptionsSheet(
                 }
             }
         }
-        Text("Toca una suscripción para cambiar el precio, el día, marcarla como prueba gratis o quitar el aviso.", fontSize = 12.sp, color = P.muted)
     }
 }

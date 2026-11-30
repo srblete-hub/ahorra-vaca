@@ -278,7 +278,6 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
             item {
                 MCard {
                     Text("¿En qué se ha ido?", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-                    Text("Toca una sección para ver en qué se ha ido, pago a pago", fontSize = 14.sp, color = P.muted)
                     Spacer(Modifier.height(16.dp))
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Donut(tags.map { Slice(it.first.label, it.second, it.first.color()) }) {
@@ -446,7 +445,7 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
             item { SoftTag("El reparto suma ${pct(totalPct)}, no 100 %", P.loss) }
         }
         item {
-            Text("Toca una categoría para ajustar su %. Con el candado no se mueve.", style = MaterialTheme.typography.bodySmall, color = P.muted, modifier = Modifier.padding(start = 8.dp))
+            Text("Con el candado, ese % no se mueve.", style = MaterialTheme.typography.bodySmall, color = P.muted, modifier = Modifier.padding(start = 8.dp))
         }
         item {
             CardList(draft, key = { it.id }) { c ->

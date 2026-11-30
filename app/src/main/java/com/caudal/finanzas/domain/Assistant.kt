@@ -102,7 +102,7 @@ object Assistant {
         if (s.incomePrev - s.incomeNow > 10) reasons += "has cobrado ${fmt(s.incomePrev - s.incomeNow)} menos"
         s.changes.filter { it.second > 5 }.take(3).forEach { reasons += "has gastado ${fmt(it.second)} más en ${it.first.label.lowercase()}" }
         val text = when {
-            diff >= 0 -> "En realidad ${s.label} has ahorrado ${fmt(diff)} más que en el mismo tramo del mes anterior (${fmt(savedNow)} frente a ${fmt(savedPrev)}). ¡Bien!"
+            diff >= 0 -> "En realidad ${s.label} has ahorrado ${fmt(diff)} más que en el mismo tramo del mes anterior (${fmt(savedNow)} frente a ${fmt(savedPrev)})."
             reasons.isEmpty() -> "${s.label.replaceFirstChar { it.titlecase(ES) }} has ahorrado ${fmt(-diff)} menos, repartido en muchos gastos pequeños."
             else -> "${s.label.replaceFirstChar { it.titlecase(ES) }} has ahorrado ${fmt(-diff)} menos porque " + reasons.joinToString(", ").replaceLast(", ", " y ") + "."
         }

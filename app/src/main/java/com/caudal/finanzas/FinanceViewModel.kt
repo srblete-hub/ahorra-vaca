@@ -356,7 +356,12 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         val savedThisMonth = f.expenses.filter { it.categoryId in savingIds && inMonth(it.epochDay, thisMonth) }.sumOf { it.amount }
         val main = h.accounts.firstOrNull { it.id == s.bankMainId } ?: BankPlanning.defaultMain(h.accounts, s.cardAccountId)
         val target = h.accounts.firstOrNull { it.id == s.bankTargetId && it.id != main?.id } ?: BankPlanning.defaultTarget(h.accounts)
-        val data = FinanceData(today, h.accounts, h.crypto, h.stocks, h.categories, f.expenses, f.incomes, f.sources, f.bills, h.snapshots, f.splits, s.planReserve)
+        // Lo de otros ("no es mío") no entra en tus números; solo se descuenta de lo que puedes gastar.
+        val data = FinanceData(
+            today, h.accounts, h.crypto, h.stocks, h.categories,
+            com.caudal.finanzas.domain.OthersMoney.mine(f.expenses), com.caudal.finanzas.domain.OthersMoney.mineIncomes(f.incomes),
+            f.sources, f.bills, h.snapshots, f.splits, s.planReserve, com.caudal.finanzas.domain.OthersMoney.held(f.expenses, f.incomes),
+        )
         val spentToday = data.spending.filter { it.epochDay == today.toEpochDay() && !com.caudal.finanzas.domain.Budgeting.isBillPayment(it, f.bills) }.sumOf { it.amount }
         // Cuánto ahorrar al mes: lo que pide tu perfil (o el reparto) y, si es más, tu primer objetivo.
         val monthlyIncome = data.monthlyIncome

@@ -1,5 +1,6 @@
 package com.caudal.finanzas.ui.screens
 
+import com.caudal.finanzas.ui.pressable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -512,13 +513,13 @@ fun MoveSelectionBar(modifier: Modifier = Modifier, onMerge: ((List<Long>, Strin
         // Juntar en un evento: la entrada, las palomitas y la bebida del cine, en un solo "Cine jueves".
         if (onMerge != null && expenseIds.size >= 2) {
             Box(
-                Modifier.clip(CircleShape).background(Color(0xFFDCEBD3)).clickable { naming = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.clip(CircleShape).background(Color(0xFFDCEBD3)).pressable(0.96f) { naming = true }.padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) { Text("Juntar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1F4D2C)) }
             Spacer(Modifier.width(8.dp))
         }
         Box(
-            Modifier.clip(CircleShape).background(Color.White).clickable { MoveSelection.clear() }.padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.clip(CircleShape).background(Color.White).pressable(0.96f) { MoveSelection.clear() }.padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) { Text("Listo", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF151515)) }
     }

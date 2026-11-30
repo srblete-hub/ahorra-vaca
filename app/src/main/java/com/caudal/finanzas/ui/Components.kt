@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.caudal.finanzas.ui
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -178,14 +179,16 @@ fun MCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = P
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.pressScale(source) else Modifier)
             .then(if (!p.isDark) Modifier.shadow(4.dp, CardShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000)) else Modifier)
             .clip(CardShape)
             .background(color)
             .border(1.dp, p.cardBorder, CardShape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), onClick = onClick) else Modifier)
             .padding(padding),
         content = content,
     )
@@ -228,7 +231,7 @@ fun HeaderPill(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 fun PillIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).clip(CircleShape).pressable(0.9f, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, description, Modifier.size(24.dp), tint = P.ink)
     }
 }
@@ -280,7 +283,7 @@ fun RoundIconButton(icon: ImageVector, description: String, onClick: () -> Unit,
     val p = P
     Box(
         Modifier.size(40.dp)
-            .clip(CircleShape).background(p.glass).border(1.dp, p.cardBorder, CircleShape).clickable(onClick = onClick),
+            .clip(CircleShape).background(p.glass).border(1.dp, p.cardBorder, CircleShape).pressable(0.9f, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, Modifier.size(24.dp), tint = p.ink)

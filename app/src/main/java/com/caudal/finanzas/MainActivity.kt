@@ -67,6 +67,19 @@ class MainActivity : FragmentActivity() {
             "com.caudal.finanzas.PEPE" -> { appVm.openRequest.value = "pepe"; return }
             "com.caudal.finanzas.SUBS" -> { appVm.openRequest.value = "subs"; return }
         }
+        // El extracto del banco compartido o abierto con la app: se lee y se abre su revisión.
+        if (intent?.action == android.content.Intent.ACTION_SEND || intent?.action == android.content.Intent.ACTION_VIEW) {
+            val uri = if (intent.action == android.content.Intent.ACTION_VIEW) intent.data
+                else androidx.core.content.IntentCompat.getParcelableExtra(intent, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            val type = intent.type ?: uri?.let { contentResolver.getType(it) } ?: ""
+            val name = uri?.lastPathSegment.orEmpty().lowercase()
+            val sheet = "spreadsheet" in type || "ms-excel" in type || "csv" in type || "comma-separated" in type || name.endsWith(".xlsx") || name.endsWith(".csv")
+            if (uri != null && sheet) {
+                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                appVm.sharedStatement.value = bytes?.let { it to name }
+                return
+            }
+        }
         if (intent?.action != android.content.Intent.ACTION_SEND) return
         val type = intent.type ?: return
         val today = java.time.LocalDate.now()

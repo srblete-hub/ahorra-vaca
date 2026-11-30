@@ -40,7 +40,8 @@ object CashPlanner {
         val bank = d.accounts.filter { it.type == com.caudal.finanzas.data.AccountType.BANK }
         if (bank.isEmpty()) return null
         val bankIds = bank.map { it.id }.toSet()
-        val balance = bank.sumOf { it.balance }
+        // El dinero de otros que está en el banco no es tuyo para gastar.
+        val balance = bank.sumOf { it.balance } - d.othersHeld
 
         // La nómina: el ingreso fijo más grande. Próximo cobro que aún no ha llegado.
         val salary = d.sources.filter { !it.variable }.maxByOrNull { it.amount } ?: return null

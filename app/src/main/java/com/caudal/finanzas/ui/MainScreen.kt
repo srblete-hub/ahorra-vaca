@@ -1,5 +1,6 @@
 package com.caudal.finanzas.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
@@ -162,6 +163,7 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
     LaunchedEffect(Unit) { vm.newAchievements.collect { celebrate = celebrate + it } }
     // Extracto del banco: elegir el archivo, leerlo y compararlo con lo apuntado.
     val transfersAll by vm.transfers.collectAsStateWithLifecycle()
+    val importScope = androidx.compose.runtime.rememberCoroutineScope()
     val pickStatement = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) { editing = null; return@rememberLauncherForActivityResult }
         val name = uri.lastPathSegment.orEmpty()
@@ -171,7 +173,7 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
             editing = null
             vm.say("No he encontrado movimientos en ese archivo. Prueba con el Excel (.xlsx) o CSV que descarga tu banco.")
         } else {
-            editing = Editing.ImportReview(com.caudal.finanzas.domain.StatementMatcher.compare(rows, allExpenses, incomes, transfersAll))
+            importScope.launch { editing = vm.openStatement(rows) }
         }
     }
     // Extracto compartido desde otra app ("Compartir → Ahorra, vaca"): directo a la revisión.
@@ -181,7 +183,7 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
         appVm.sharedStatement.value = null
         val rows = runCatching { com.caudal.finanzas.domain.StatementParser.parse(bytes, name) }.getOrDefault(emptyList())
         if (rows.isEmpty()) vm.say("No he encontrado movimientos en ese archivo. Prueba con el Excel (.xlsx) o CSV que descarga tu banco.")
-        else editing = Editing.ImportReview(com.caudal.finanzas.domain.StatementMatcher.compare(rows, allExpenses, incomes, transfersAll))
+        else editing = vm.openStatement(rows)
     }
     LaunchedEffect(editing) {
         if (editing == Editing.ImportPick) pickStatement.launch(arrayOf("text/*", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/octet-stream"))
@@ -439,8 +441,10 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
             Editing.ImportPick -> {}
             is Editing.ImportReview -> com.caudal.finanzas.ui.screens.ImportStatementSheet(
                 e.compare, accounts,
-                accounts.firstOrNull { it.id == settings.cardAccountId }?.id ?: accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK }?.id,
-                onImport = { rows, acc -> vm.importStatement(rows, acc); close() },
+                e.accountId ?: accounts.firstOrNull { it.id == settings.cardAccountId }?.id ?: accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK }?.id,
+                balanceBefore = e.balanceBefore,
+                onImport = { rows, acc, _ -> vm.importStatement(rows, acc, null); close() },
+                onRemoveRepeated = { ex, inc -> vm.removeRepeated(ex, inc); close() },
                 onSetBalance = { a, b -> vm.setBalance(a, b) },
                 onDismiss = close,
             )

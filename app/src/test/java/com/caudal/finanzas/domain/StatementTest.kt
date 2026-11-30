@@ -87,4 +87,22 @@ class StatementTest {
         assertTrue(csv.startsWith("﻿Fecha;Tipo;Concepto;Categoría;Cuenta;Importe"))
         assertTrue(csv.contains("2026-11-20;Gasto;\"Cine\";\"Ocio\";\"Santander\";-12,50"))
     }
+
+    @Test fun balanceIsTheNewestLineWhateverTheOrder() {
+        val d = LocalDate.of(2026, 11, 28)
+        val newestFirst = listOf(StatementRow(d, "B", -5.0, 100.0), StatementRow(d, "A", -10.0, 105.0), StatementRow(d.minusDays(1), "C", -1.0, 115.0))
+        assertEquals(100.0, StatementMatcher.lastBalance(newestFirst)!!, 0.001)
+        assertEquals(100.0, StatementMatcher.lastBalance(newestFirst.reversed())!!, 0.001)
+    }
+
+    @Test fun eventsMatchPaymentByPaymentAndRepeatsAreFound() {
+        val d = LocalDate.of(2026, 11, 20)
+        val event = Expense(1, 2, 14.5, "Cine jueves", d.toEpochDay(), rawText = Events.encode(listOf(EventPart("Entradas", 8.5, "LEISURE", 1), EventPart("Palomitas", 6.0, "FOOD", 2))))
+        val rows = listOf(StatementRow(d, "CINESA", -8.5), StatementRow(d, "CINESA BAR", -6.0))
+        assertTrue(StatementMatcher.compare(rows, listOf(event), emptyList(), emptyList()).fresh.isEmpty())
+        // Un gasto traído de un extracto anterior que repite uno de tarjeta.
+        val card = Expense(2, 1, 23.45, "Mercadona", d.toEpochDay(), fromCard = true)
+        val imported = Expense(3, 1, 23.45, "COMPRA TARJ MERCADONA", d.plusDays(1).toEpochDay(), sourceApp = "Extracto")
+        assertEquals(listOf(imported), StatementMatcher.repeatedExpenses(listOf(card, imported)))
+    }
 }

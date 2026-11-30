@@ -52,9 +52,12 @@ fun ImportStatementSheet(
     c: StatementCompare,
     accounts: List<Account>,
     defaultAccount: Long?,
-    onImport: (List<StatementRow>, Long?) -> Unit,
+    onImport: (List<StatementRow>, Long?, Double?) -> Unit,
     onSetBalance: (Account, Double) -> Unit,
     onDismiss: () -> Unit,
+    onRemoveRepeated: (List<com.caudal.finanzas.data.Expense>, List<com.caudal.finanzas.data.Income>) -> Unit = { _, _ -> },
+    /** Saldo que tenía la cuenta antes de poner el del extracto (null si no cambió). */
+    balanceBefore: Double? = null,
 ) {
     val money = LocalMoney.current
     var chosen by remember { mutableStateOf(c.fresh.toSet()) }
@@ -63,7 +66,7 @@ fun ImportStatementSheet(
     FormSheet(
         "Importar extracto", onDismiss,
         primary = if (chosen.isEmpty()) "Cerrar" else "Añadir ${chosen.size}",
-        onPrimary = { if (chosen.isEmpty()) onDismiss() else onImport(c.fresh.filter { it in chosen }, accountId) },
+        onPrimary = { if (chosen.isEmpty()) onDismiss() else onImport(c.fresh.filter { it in chosen }, accountId, null) },
     ) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.chip).padding(16.dp)) {
             Text("${c.rows.size} movimientos en el archivo", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
@@ -83,15 +86,33 @@ fun ImportStatementSheet(
                 }
             }
         }
-        // Saldo final del extracto frente al de la app.
-        if (c.lastBalance != null && account != null && kotlin.math.abs(c.lastBalance - account.balance) >= 0.01) {
+        // El saldo del banco ya se ha puesto en la app al abrir el extracto.
+        if (c.lastBalance != null) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Vaca.Pasto).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(24.dp), tint = Vaca.Prado)
+                Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Saldo según el extracto: ${money.format(c.lastBalance)}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Tinta)
-                    Text("En la app: ${money.format(account.balance)}", fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.7f))
+                    Text("Saldo actualizado al del banco: ${money.format(c.lastBalance)}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Tinta)
+                    Text(
+                        (balanceBefore?.let { "Antes tenías ${money.format(it)} en la app" } ?: "Ya coincidía con la app") + (account?.let { " · ${it.name}" } ?: ""),
+                        fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.7f),
+                    )
                 }
-                Box(Modifier.clip(CircleShape).background(Vaca.Prado).pressable(0.96f) { onSetBalance(account, c.lastBalance) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text("Ponerlo", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Leche)
+            }
+        } else {
+            Text("Este extracto no trae el saldo: revisa después que el de la cuenta coincide con el del banco.", fontSize = 12.sp, color = P.muted)
+        }
+        // Repetidos de una importación anterior.
+        val rep = c.repeatedExpenses.size + c.repeatedIncomes.size
+        if (rep > 0) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Vaca.UbreSuave).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("$rep ${if (rep == 1) "movimiento repetido" else "movimientos repetidos"} de antes", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Tinta)
+                (c.repeatedExpenses.map { "${it.note} · −${money.format(it.amount)}" } + c.repeatedIncomes.map { "${it.note.ifBlank { "Ingreso" }} · +${money.format(it.amount)}" }).take(6).forEach {
+                    Text(it, fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (rep > 6) Text("y ${rep - 6} más", fontSize = 12.sp, color = Vaca.Tinta.copy(alpha = 0.8f))
+                Box(Modifier.clip(CircleShape).background(Vaca.UbreFuerte).pressable(0.96f) { onRemoveRepeated(c.repeatedExpenses, c.repeatedIncomes) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text("Quitar repetidos", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Vaca.Leche)
                 }
             }
         }
@@ -123,7 +144,7 @@ fun ImportStatementSheet(
                     }
                 }
             }
-            Text("Se añaden sin cambiar el saldo de la cuenta: el banco ya los cobró. Luego puedes cambiar la categoría de cualquiera.", fontSize = 12.sp, color = P.muted)
+            Text("Los nuevos no restan del saldo uno a uno: el saldo de la cuenta queda como el del banco. Luego puedes cambiar la categoría de cualquiera.", fontSize = 12.sp, color = P.muted)
         }
     }
 }

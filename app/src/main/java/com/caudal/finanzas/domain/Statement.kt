@@ -161,27 +161,71 @@ object StatementParser {
 }
 
 /** Resultado de comparar el extracto con lo apuntado. */
-data class StatementCompare(val rows: List<StatementRow>, val fresh: List<StatementRow>, val matched: Int, val lastBalance: Double?)
+data class StatementCompare(
+    val rows: List<StatementRow>,
+    val fresh: List<StatementRow>,
+    val matched: Int,
+    val lastBalance: Double?,
+    /** Gastos de una importación anterior que repiten uno que ya estaba apuntado (se pueden quitar). */
+    val repeatedExpenses: List<Expense> = emptyList(),
+    /** Ingresos repetidos (mismo importe y fechas cercanas): el que se apuntó después. */
+    val repeatedIncomes: List<Income> = emptyList(),
+)
 
 object StatementMatcher {
     /**
      * Cada línea del extracto busca un movimiento apuntado con el mismo importe (±1 céntimo) y fecha cercana
      * (±3 días: el banco a veces usa la fecha valor). Cada apuntado solo sirve para una línea.
      */
+    const val DAYS = 4
+
     fun compare(rows: List<StatementRow>, expenses: List<Expense>, incomes: List<Income>, transfers: List<Transfer>): StatementCompare {
         data class Known(val day: Long, val amount: Double, var used: Boolean = false)
-        val known = expenses.map { Known(it.epochDay, -it.amount) } + incomes.map { Known(it.epochDay, it.amount) } +
+        // Un evento ("Cine jueves") cuenta pago a pago: la entrada y las palomitas salen sueltas en el banco.
+        val expenseAmounts = expenses.flatMap { e -> Events.parse(e.rawText)?.map { Known(e.epochDay, -it.amount) } ?: listOf(Known(e.epochDay, -e.amount)) }
+        val known = expenseAmounts + incomes.map { Known(it.epochDay, it.amount) } +
             transfers.flatMap { listOf(Known(it.epochDay, -it.amount), Known(it.epochDay, it.amount)) }
         val fresh = mutableListOf<StatementRow>()
         var matched = 0
         rows.sortedBy { it.date }.forEach { r ->
             val day = r.date.toEpochDay()
-            val hit = known.filter { !it.used && abs(it.amount - r.amount) < 0.011 && abs(it.day - day) <= 3 }.minByOrNull { abs(it.day - day) }
+            val hit = known.filter { !it.used && abs(it.amount - r.amount) < 0.011 && abs(it.day - day) <= DAYS }.minByOrNull { abs(it.day - day) }
             if (hit != null) { hit.used = true; matched++ } else fresh += r
         }
-        // Saldo final: el de la línea más reciente que lo traiga.
-        val last = rows.filter { it.balance != null }.maxByOrNull { it.date }?.balance
-        return StatementCompare(rows, fresh.sortedByDescending { it.date }, matched, last)
+        return StatementCompare(rows, fresh.sortedByDescending { it.date }, matched, lastBalance(rows), repeatedExpenses(expenses), repeatedIncomes(incomes))
+    }
+
+    /**
+     * Saldo final del extracto: el de la línea más reciente. Si el archivo va de lo nuevo a lo viejo es la primera
+     * con saldo; si va de lo viejo a lo nuevo, la última (dentro de un mismo día, el orden del archivo manda).
+     */
+    fun lastBalance(rows: List<StatementRow>): Double? {
+        val withBalance = rows.filter { it.balance != null }
+        if (withBalance.isEmpty()) return null
+        val newestFirst = withBalance.first().date >= withBalance.last().date
+        return (if (newestFirst) withBalance.first() else withBalance.last()).balance
+    }
+
+    /** Gastos traídos de un extracto que repiten otro apuntado (mismo importe, fechas cercanas). */
+    fun repeatedExpenses(expenses: List<Expense>): List<Expense> {
+        val others = expenses.filter { it.sourceApp != "Extracto" }.toMutableList()
+        return expenses.filter { it.sourceApp == "Extracto" }.mapNotNull { imp ->
+            val twin = others.firstOrNull { abs(it.amount - imp.amount) < 0.011 && abs(it.epochDay - imp.epochDay) <= DAYS }
+            twin?.let { others.remove(it); imp }
+        }
+    }
+
+    /** Ingresos repetidos: de cada pareja (mismo importe, fechas cercanas) se señala el que se apuntó después. */
+    fun repeatedIncomes(incomes: List<Income>): List<Income> {
+        val out = mutableListOf<Income>()
+        val sorted = incomes.sortedBy { it.createdAt }
+        val used = mutableSetOf<Long>()
+        sorted.forEachIndexed { i, a ->
+            if (a.id in used) return@forEachIndexed
+            sorted.drop(i + 1).firstOrNull { b -> b.id !in used && abs(a.amount - b.amount) < 0.011 && abs(a.epochDay - b.epochDay) <= DAYS && b.sourceId == null }
+                ?.let { b -> used += a.id; used += b.id; out += b }
+        }
+        return out
     }
 }
 

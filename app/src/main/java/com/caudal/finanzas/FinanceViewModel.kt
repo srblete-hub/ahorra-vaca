@@ -1,5 +1,6 @@
 package com.caudal.finanzas
 
+import com.caudal.finanzas.ui.Editing
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -552,7 +553,37 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
      * Añade las líneas del extracto que faltaban. No cambia el saldo de la cuenta: el banco ya las cobró
      * (y el saldo que tienes puesto ya las incluye).
      */
-    fun importStatement(rows: List<com.caudal.finanzas.domain.StatementRow>, accountId: Long?) = viewModelScope.launch {
+    /** Compara el extracto con lo apuntado leyendo la base de datos: así no depende de que la pantalla ya haya cargado. */
+    suspend fun compareStatement(rows: List<com.caudal.finanzas.domain.StatementRow>): com.caudal.finanzas.domain.StatementCompare =
+        com.caudal.finanzas.domain.StatementMatcher.compare(rows, dao.allExpenses().first(), dao.incomes().first(), dao.transfers().first())
+
+    /**
+     * Lee el extracto: lo compara con lo apuntado y, si trae el saldo, lo pone ya en la cuenta del banco
+     * (cada vez que subes un extracto, la app queda con lo mismo que el banco). Devuelve la revisión.
+     */
+    suspend fun openStatement(rows: List<com.caudal.finanzas.domain.StatementRow>): Editing.ImportReview {
+        val c = compareStatement(rows)
+        val accounts = dao.accounts().first()
+        val s = prefs.settings.value
+        val acc = accounts.firstOrNull { it.id == s.cardAccountId } ?: accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK }
+        var before: Double? = null
+        if (c.lastBalance != null && acc != null && kotlin.math.abs(acc.balance - c.lastBalance) >= 0.005) {
+            before = acc.balance
+            dao.upsertAccount(acc.copy(balance = c.lastBalance))
+        }
+        return Editing.ImportReview(c, acc?.id, before)
+    }
+
+    /** Quita los repetidos de una importación anterior (no tocan el saldo: al importarlos tampoco se tocó). */
+    fun removeRepeated(expenses: List<Expense>, incomes: List<Income>) = viewModelScope.launch {
+        expenses.forEach { dao.deleteExpense(it) }
+        incomes.forEach { dao.deleteIncome(it) }
+        _messages.emit("Quitados ${expenses.size + incomes.size} repetidos")
+    }
+
+    fun importStatement(rows: List<com.caudal.finanzas.domain.StatementRow>, accountId: Long?, setBalance: Double? = null) = viewModelScope.launch {
+        // El saldo real del banco, si el extracto lo trae: así la cuenta queda exacta pase lo que pase antes.
+        if (setBalance != null && accountId != null) dao.accounts().first().firstOrNull { it.id == accountId }?.let { dao.upsertAccount(it.copy(balance = setBalance)) }
         val cats = categories.value
         val history = allExpenses.value
         var n = 0

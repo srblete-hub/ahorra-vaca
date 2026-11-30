@@ -101,7 +101,7 @@ sealed interface Editing {
     /** Elegir el archivo del extracto del banco. */
     data object ImportPick : Editing
     /** Revisar lo que trae el extracto antes de añadirlo. */
-    data class ImportReview(val compare: com.caudal.finanzas.domain.StatementCompare) : Editing
+    data class ImportReview(val compare: com.caudal.finanzas.domain.StatementCompare, val accountId: Long? = null, val balanceBefore: Double? = null) : Editing
     data class TransferForm(val fromAccountId: Long) : Editing
     data class BalanceForm(val account: Account) : Editing
     /** Escribir gastos como una frase. */

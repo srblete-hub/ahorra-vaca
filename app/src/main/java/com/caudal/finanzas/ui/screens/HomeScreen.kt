@@ -209,14 +209,19 @@ fun HomeScreen(
     var searchFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { vm.refreshIfStale() }
+    // La vaca cuenta los días que han pasado (sin entrar o pasándote) y pierde o gana salud.
+    LaunchedEffect(planning != null) {
+        val pl = planning ?: return@LaunchedEffect
+        val allowance = pl.budget?.base?.takeIf { it > 0 }?.let { it / YearMonth.now().lengthOfMonth() } ?: pl.safe.perDay
+        vm.tickPet(pl.data, allowance)
+    }
     LaunchedEffect(request, planning != null) {
         if (planning == null) return@LaunchedEffect
         when (request) { "pepe" -> pepeAsk = ""; "subs" -> subsOpen = true; else -> return@LaunchedEffect }
         onRequestDone()
     }
 
-    val hour = LocalTime.now().hour
-    val greeting = when (hour) { in 6..13 -> "Buenos días"; in 14..20 -> "Buenas tardes"; else -> "Buenas noches" }
+    val greeting = "Hola"
     val savingsIds = categories.filter { it.isSavings }.map { it.id }.toSet()
     val spent = expenses.filter { it.categoryId !in savingsIds }.sumOf { it.amount }
     val income = monthIncome.total
@@ -238,20 +243,27 @@ fun HomeScreen(
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState(HomeScroll.index, HomeScroll.offset)
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { HomeScroll.index = listState.firstVisibleItemIndex; HomeScroll.offset = listState.firstVisibleItemScrollOffset } }
+    // La selección para sumar es la misma que en Movimientos; al entrar en Inicio se empieza de cero.
+    LaunchedEffect(Unit) { MoveSelection.clear() }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = args.contentPadding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                args.headerActions()
-            }
+        item { HomeTopBar { args.headerActions() } }
+        // Racha de hoy: la cara de la vaca y la frase dependen de cómo vas.
+        val streak = p?.let { pl ->
+            val allowance = pl.budget?.base?.takeIf { it > 0 }?.let { it / YearMonth.now().lengthOfMonth() } ?: pl.safe.perDay
+            com.caudal.finanzas.domain.Streaks.of(pl.data, allowance)
         }
+        // La cara de la vaca: su salud (tamagotchi) y si hoy te has pasado.
+        val mood = moodFor(com.caudal.finanzas.domain.VacaPet.state(settings.petHealth), streak?.today == com.caudal.finanzas.domain.DayMark.OVER)
+        // Racha = días seguidos entrando a la app.
+        val visits = com.caudal.finanzas.domain.Visits.of(com.caudal.finanzas.domain.Visits.parse(settings.visitsRaw), LocalDate.now().toEpochDay())
         item {
-            Column(pad.padding(top = 8.dp, bottom = 2.dp)) {
-                Text(
-                    if (settings.userName.isNotBlank()) "Hola, ${settings.userName}" else greeting,
-                    fontSize = 40.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, fontFamily = com.caudal.finanzas.ui.SerifDisplay, letterSpacing = (-1).sp, color = P.ink,
-                )
-            }
+            // Una frase distinta cada día.
+            Box(Modifier.padding(top = 8.dp)) { HomeGreeting(greeting, settings.userName, settings.avatarVersion, com.caudal.finanzas.domain.DailyPhrase.of(LocalDate.now())) }
+        }
+        if (p != null) item {
+            val wallet = milkWallet(settings, p.achievements.count { it.unlocked })
+            HomeHeroCards(visits.current, mood, wallet.balance, onStreak = { args.onOpen(Overlay.STREAK) }, onLitres = { args.onOpen(Overlay.MILK) })
         }
 
         if (!hasMoney) {
@@ -312,7 +324,6 @@ fun HomeScreen(
                 RecentMovesCard(
                     expenses = allExpensesList, incomes = allIncomes, transfers = transfers,
                     accounts = accounts, onEdit = args.onEdit, onOpenAccount = args.onOpenAccount,
-                    onMerge = { ids, n -> vm.mergeExpenses(ids, n) },
                 )
             }
 
@@ -351,9 +362,6 @@ fun HomeScreen(
                 val pulse = com.caudal.finanzas.domain.PulseCalculator.of(p.data, p.budget, p.bankPlan, money::format)
                 val typical = com.caudal.finanzas.domain.TypicalSpend.of(p.data)
                 item { PulseHeader(pulse, typical) { if (it == "rhythm") onOpenTab(Tab.BUDGET) else pulseInfo = it } }
-                pulseInfo?.let { key ->
-                    item(key = "pulse-info") { PulseInfoSheet(key, pulse) { pulseInfo = null } }
-                }
                 // Avisos de límite (los mismos que llegan como notificación).
                 val len = YearMonth.now().lengthOfMonth()
                 val alerts = p.budget?.let { b ->
@@ -502,6 +510,11 @@ fun HomeScreen(
             }
         }
     }
+    // Igual que en Movimientos: abajo, la suma de lo seleccionado, "Juntar" y "Listo".
+    MoveSelectionBar(Modifier.align(Alignment.BottomCenter).padding(bottom = args.contentPadding.calculateBottomPadding()), onMerge = { ids, name -> vm.mergeExpenses(ids, name) })
+    }
+    // Las hojas van fuera de la lista: si la tarjeta queda al borde de la pantalla, la lista no compondría la hoja.
+    pulseInfo?.let { key -> p?.let { pl -> PulseInfoSheet(key, com.caudal.finanzas.domain.PulseCalculator.of(pl.data, pl.budget, pl.bankPlan, money::format)) { pulseInfo = null } } }
     // La hoja de "¿Lo compro?" fuera de la lista: así se abre aunque la tarjeta quede abajo.
     buyCheck?.let { c -> BuyCheckSheet(c) { buyCheck = null } }
     pepeAsk?.let { q ->
@@ -562,25 +575,13 @@ private fun RecentMovesCard(
     accounts: List<Account>,
     onEdit: (Editing) -> Unit,
     onOpenAccount: (Account) -> Unit,
-    onMerge: (List<Long>, String) -> Unit = { _, _ -> },
 ) {
     val money = LocalMoney.current
     var showAll by remember { mutableStateOf(false) }
-    // Mantén pulsado un gasto y toca otros para juntarlos en un evento ("Cine jueves").
-    var picked by remember { mutableStateOf(setOf<Long>()) }
-    var naming by remember { mutableStateOf(false) }
+    // Como en Movimientos: mantén pulsado cualquier movimiento y toca otros; abajo sale la suma y "Juntar".
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    fun toggle(id: Long) { picked = if (id in picked) picked - id else picked + id }
-    if (naming) {
-        val sel = expenses.filter { it.id in picked }
-        val first = sel.minByOrNull { it.createdAt }
-        val es = java.util.Locale.forLanguageTag("es-ES")
-        val suggestion = first?.let { f ->
-            (f.spendTag().takeIf { it != com.caudal.finanzas.domain.SpendTag.OTHER }?.label ?: f.note) + " " +
-                LocalDate.ofEpochDay(f.epochDay).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, es)
-        } ?: "Evento"
-        EventNameDialog(sel.size, sel.sumOf { it.amount }, suggestion, onDismiss = { naming = false }) { n -> onMerge(picked.toList(), n); picked = emptySet(); naming = false }
-    }
+    val selecting = MoveSelection.picked.isNotEmpty()
+    fun pick(item: MoveItem) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); MoveSelection.toggle(item) }
     val moves = remember(expenses, incomes, transfers) {
         (expenses.map { Move.Out(it) } + incomes.map { Move.In(it) } + transfers.map { Move.Moved(it) })
             .sortedWith(compareByDescending<Move> { it.day }.thenByDescending { it.created })
@@ -607,32 +608,39 @@ private fun RecentMovesCard(
                     val t = m.e.spendTag()
                     val acc = name(m.e.accountId)
                     val parts = com.caudal.finanzas.domain.Events.parse(m.e.rawText)
+                    val item = MoveItem("e${m.e.id}", LocalDate.ofEpochDay(m.e.epochDay), m.e.note.ifBlank { t.label }, t.label, -m.e.amount, MoveKind.EXPENSE, t, false, m.e.createdAt, Editing.ExpenseForm(m.e), m.e.note)
                     ListRow(
                         m.e.note.ifBlank { t.label },
                         subtitle = listOfNotNull(dayLabel(m.e.epochDay), if (m.e.notMine) "con dinero de otro" else null, parts?.let { "${it.size} pagos" }, acc?.let { "de $it" } ?: "sin cuenta", if (m.e.fromCard) "tarjeta" else null).joinToString(" · "),
-                        onClick = { if (picked.isNotEmpty()) toggle(m.e.id) else onEdit(Editing.ExpenseForm(m.e)) },
-                        onLongClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); toggle(m.e.id) },
-                        selected = m.e.id in picked,
+                        onClick = { if (selecting) MoveSelection.toggle(item) else onEdit(Editing.ExpenseForm(m.e)) },
+                        onLongClick = { pick(item) },
+                        selected = MoveSelection.picked.containsKey(item.key),
                         leading = { com.caudal.finanzas.ui.MerchantLogo(m.e.note, t, 40.dp) },
                         trailing = { AmountTrailing("−" + money.format(m.e.amount), t.label) },
                     )
                 }
                 is Move.In -> {
                     val acc = name(m.i.accountId)
+                    val item = MoveItem("i${m.i.id}", LocalDate.ofEpochDay(m.i.epochDay), m.i.note.ifBlank { "Ingreso" }, "Ingreso", m.i.amount, MoveKind.INCOME, null, false, m.i.createdAt, Editing.IncomeForm(m.i))
                     ListRow(
                         m.i.note.ifBlank { "Ingreso" },
                         subtitle = listOfNotNull(dayLabel(m.i.epochDay), if (m.i.notMine) "no es tuyo" else null, acc?.let { "a $it" } ?: "ya estaba en el saldo").joinToString(" · "),
-                        onClick = { onEdit(Editing.IncomeForm(m.i)) },
+                        onClick = { if (selecting) MoveSelection.toggle(item) else onEdit(Editing.IncomeForm(m.i)) },
+                        onLongClick = { pick(item) },
+                        selected = MoveSelection.picked.containsKey(item.key),
                         leading = { IconTile(Icons.Filled.Work, P.gain) },
                         trailing = { AmountTrailing("+" + money.format(m.i.amount), if (m.i.notMine) "De otro" else "Ingreso", color = if (m.i.notMine) P.muted else P.gain) },
                     )
                 }
                 is Move.Moved -> {
                     val from = accounts.firstOrNull { it.id == m.t.fromAccountId }
+                    val item = MoveItem("t${m.t.id}", LocalDate.ofEpochDay(m.t.epochDay), m.t.note.ifBlank { "Transferencia" }, "Traspaso", m.t.amount, MoveKind.TRANSFER, null, false, m.t.createdAt, Editing.TransferForm(m.t.fromAccountId))
                     ListRow(
                         m.t.note.ifBlank { "Transferencia" },
                         subtitle = "${dayLabel(m.t.epochDay)} · ${from?.name ?: "?"} → ${name(m.t.toAccountId) ?: "?"}",
-                        onClick = { from?.let(onOpenAccount) },
+                        onClick = { if (selecting) MoveSelection.toggle(item) else from?.let(onOpenAccount) },
+                        onLongClick = { pick(item) },
+                        selected = MoveSelection.picked.containsKey(item.key),
                         leading = { IconTile(Icons.Filled.SwapHoriz, SeriesColors[1]) },
                         trailing = { AmountTrailing(money.format(m.t.amount), "Transferencia", color = SeriesColors[1]) },
                     )
@@ -640,26 +648,8 @@ private fun RecentMovesCard(
             }
         }
         Spacer(Modifier.height(8.dp))
-        if (picked.isNotEmpty()) {
-            val sel = expenses.filter { it.id in picked }
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(com.caudal.finanzas.ui.Vaca.Tinta).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("${sel.size} ${if (sel.size == 1) "gasto" else "gastos"}", fontSize = 12.sp, color = com.caudal.finanzas.ui.Vaca.Leche.copy(alpha = 0.7f))
-                    Text(money.format(sel.sumOf { it.amount }), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = com.caudal.finanzas.ui.Vaca.Leche)
-                }
-                if (sel.size >= 2) Box(
-                    Modifier.clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Pasto).pressable(0.96f) { naming = true }.padding(horizontal = 16.dp, vertical = 8.dp),
-                ) { Text("Juntar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.PradoOscuro) }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Leche).pressable(0.96f) { picked = emptySet() }.padding(horizontal = 16.dp, vertical = 8.dp),
-                ) { Text("Cancelar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Tinta) }
-            }
-        } else Text(
-            "Mantén pulsado un gasto y toca otros para juntarlos",
+        if (!selecting) Text(
+            "Mantén pulsado un movimiento para sumar o juntar varios",
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), fontSize = 12.sp, color = P.muted,
         )
     }

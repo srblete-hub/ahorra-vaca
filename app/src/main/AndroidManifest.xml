@@ -27,12 +27,6 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- Atajos al mantener pulsado el icono: apuntar gasto, Pepe y suscripciones. -->
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- "Compartir → Ahorra, vaca": un aviso del banco, un gasto de Tricount o la foto de un ticket. -->
             <intent-filter android:label="Apuntar en Ahorra, vaca">
                 <action android:name="android.intent.action.SEND" />
@@ -67,6 +61,79 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- Iconos que se canjean con leche: solo uno está activo (FinanceViewModel.setAppIcon). Atajos al mantener pulsado. -->
+        <activity-alias
+            android:name=".Launcher_clasico"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".Launcher_lima"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_lima"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".Launcher_chicle"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_chicle"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".Launcher_azul"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_azul"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".Launcher_noche"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_noche"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".Launcher_oro"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_oro"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
 
         <!-- Detecta pagos con tarjeta en las notificaciones de Wallet y del banco. -->
         <receiver android:name=".payments.CryptoAlarmReceiver" android:exported="false">

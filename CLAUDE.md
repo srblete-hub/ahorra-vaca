@@ -15,7 +15,9 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 
 ## Diseño (UI/UX)
 - **Regla de los 8 puntos**: márgenes, espacios, radios y tamaños en múltiplos de 8 (8, 16, 24, 32, 40, 48…); medio paso de 4 solo para detalles pequeños. Iconos de 16/24/32/40/48. Tarjetas con radio 24 y relleno 16–24.
-- Estilo de referencia: tarjetas blancas redondeadas, números grandes, colores suaves por categoría, iconos/logos en círculo.
+- Estilo de referencia (pedido por Pablo, como simmmply.com): fondo gris muy claro, tarjetas blancas planas sin borde ni sombra, letra gruesa (Bricolage),
+  colores muy vivos (lima, rosa chicle, amarillo limón, azul eléctrico: `Vaca` en `ui/Brand.kt`), botones en píldora negra, barra de abajo blanca flotante con la pestaña activa en círculo negro.
+- **La vaca personaje** (`ui/screens/VacaHero.kt`, dibujada en Canvas, original): blandita con volumen, manchas, cuernos y hocico rosa; caras HAPPY/GRUMPY/NEUTRAL/TIRED/FAINTED; respira y parpadea.
 
 ## Situación de Pablo (datos de ejemplo para entender el diseño)
 - Cuenta principal Santander; ahorro en Robinhood al 5 % (a veces pasa por Revolut).
@@ -23,7 +25,8 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 - Alquiler como gasto fijo. Comparte gastos con su amigo Juanpa (usan Tricount).
 
 ## Pantallas principales
-- **Inicio** (en este orden): "En el banco", viaje, últimos movimientos, suscripciones (justo debajo), pregunta de Revolut, Pepe, edad financiera,
+- **Inicio** (en este orden): cabecera (marca + cápsula de acciones), "Hola, (avatar) Nombre ·" + **frase del día** (`HomePhrases`, 500+, una por día sin repetir en un año; el saludo es siempre "Hola"),
+  tarjetas de **racha** (azul, la vaca con la cara de su salud) y **leche** (litros), "En el banco", viaje, últimos movimientos, suscripciones (justo debajo), pregunta de Revolut, Pepe, edad financiera,
   panel "Gasto de la semana" + "Ritmo del mes" (frente a tu mes típico), avisos, "Tus límites del mes" por categoría, recibos, lectura semanal, hucha, retos.
   Se quitaron a petición de Pablo: círculos Estabilidad/Control/Progreso, "Consejo de hoy", "Presión de gasto", el plan "Hasta tu nómina",
   y la morralla (cuentas, cripto, objetivos, "¿Sabías que…?", "¿Lo compro o no?", "Este mes").
@@ -31,7 +34,11 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 - **Lectura semanal** (`WeeklyRead`): los gastos "a golpes" (transporte, ropa, viajes…) se miran por meses y solo avisan si hay un pago anormalmente grande o muchos más pagos; los de diario, frente a la mediana semanal.
 - **Avisos de pagos**: nunca se leen correo ni mensajería (`PaymentParser.NEVER_APPS`, `EMAIL_LIKE`); las devoluciones del banco entran como ingreso.
 - **Recibos y suscripciones**: se descuentan solos el día del cobro (`BillCharger`), sin duplicar con el aviso del banco.
-- **Juntar pagos**: en Movimientos y en Inicio, mantener pulsado, seleccionar y "Juntar" ("Cine jueves"). El desglose va en `rawText` (`Events.encode/parse`); se ve al abrir el evento y se puede "Separar".
+- **Racha** (`Visits`, `domain/VacaLife.kt`): días seguidos que entras a la app (se apunta en `MainActivity.onStart`). Pantalla `StreakScreen` con calendario y metas que dan leche.
+- **Leche**: litros de retos + 2 por logro + metas de racha − lo gastado (`Milk.wallet`). Pantalla `MilkScreen`: "La vaca" (tamagotchi) y "Canjear" (tienda).
+- **La vaca tamagotchi** (`VacaPet`): salud 0–100; cada día sin entrar −12, cada día que te pasas −8, día bueno +2; 1 litro = +5. Se cuenta al abrir Inicio (`vm.tickPet`).
+- **Tienda** (`Shop`): iconos del móvil (`activity-alias` `Launcher_*` en el manifiesto; `vm.setAppIcon` activa uno) y estilos (`CaudalTheme(style)`: Pop, Prado, Chicle, Limón, Noche).
+- **Juntar pagos / sumar**: en Movimientos y en Inicio (misma selección `MoveSelection` y barra `MoveSelectionBar`), mantener pulsado, seleccionar y "Juntar" ("Cine jueves"). El desglose va en `rawText` (`Events.encode/parse`); se ve al abrir el evento y se puede "Separar".
 - **Diccionario de comercios**: `domain/MerchantDictionary.kt` se genera con `python tools/generar_diccionario.py tools/diccionario_comercios_finanzas.json app/src/main/java/com/caudal/finanzas/domain/MerchantDictionary.kt` (filtra genéricas, ambiguas y la lista `REVIEW_DROP`). No editarlo a mano.
 - **Edad financiera**: incluye la comparación con la riqueza neta mediana de España (EFF 2022 del Banco de España: 20.000 € los hogares de menos de 35 años; 142.700 € todos).
 - **Patrimonio**: variación con desglose al tocarla; intereses compuestos reales por cuenta (`InterestEarned`). Los objetivos de ahorro (colchón) solo cuentan ahorro, no cripto ni acciones.

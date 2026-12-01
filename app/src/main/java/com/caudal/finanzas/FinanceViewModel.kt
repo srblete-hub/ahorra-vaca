@@ -668,6 +668,52 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         prefs.addChallengeDone(c.id, java.time.LocalDate.now().toEpochDay())
         _messages.emit("¡Reto cumplido! La vaca te da ${c.litres} ${if (c.litres == 1) "litro" else "litros"} de leche")
     }
+    // ---------- La vaca, la leche y la tienda ----------
+
+    /** Cuenta los días cerrados desde la última vez: días sin entrar y días que te pasaste le bajan la salud a la vaca. */
+    fun tickPet(data: com.caudal.finanzas.domain.FinanceData, allowance: Double) {
+        val st = prefs.settings.value
+        val today = java.time.LocalDate.now().toEpochDay()
+        if (st.petDay != 0L && st.petDay >= today - 1) return
+        val marks = com.caudal.finanzas.domain.Streaks.of(data, allowance).let { s -> s.week.associate { it.first.toEpochDay() to it.second } }
+        val spentBy = data.spending.filter { !com.caudal.finanzas.domain.Budgeting.isFixed(it, data.bills) }.groupBy { it.epochDay }.mapValues { (_, l) -> l.sumOf { it.amount } }
+        val (h, d) = com.caudal.finanzas.domain.VacaPet.advance(st.petHealth, st.petDay, today, com.caudal.finanzas.domain.Visits.parse(st.visitsRaw)) { day ->
+            marks[day] ?: run {
+                val spent = spentBy[day] ?: 0.0
+                when { spent <= 0 -> com.caudal.finanzas.domain.DayMark.NO_SPEND; spent <= allowance.coerceAtLeast(1.0) -> com.caudal.finanzas.domain.DayMark.OK; else -> com.caudal.finanzas.domain.DayMark.OVER }
+            }
+        }
+        prefs.setPet(h, d)
+    }
+
+    fun feedPet(litres: Int, balance: Int) {
+        if (litres <= 0 || litres > balance) return
+        val st = prefs.settings.value
+        prefs.feedPet(litres, com.caudal.finanzas.domain.VacaPet.feed(st.petHealth, litres))
+        viewModelScope.launch { _messages.emit("¡Ñam! La vaca se ha tomado $litres ${if (litres == 1) "litro" else "litros"} de leche") }
+    }
+
+    fun buy(item: com.caudal.finanzas.domain.ShopItem, balance: Int) {
+        if (item.price > balance) return
+        prefs.buy(item.id, item.price)
+        viewModelScope.launch { _messages.emit("¡Canjeado! Ya tienes «${item.name}»") }
+        if (item.kind == com.caudal.finanzas.domain.ShopKind.STYLE) setStyle(item.id) else setAppIcon(item.id)
+    }
+
+    fun setStyle(id: String) = prefs.setStyle(id)
+
+    /** Cambia el icono de la app en la pantalla del móvil: activa su alias del manifiesto y apaga los demás. */
+    fun setAppIcon(id: String) {
+        val ctx = getApplication<Application>()
+        val pm = ctx.packageManager
+        com.caudal.finanzas.domain.Shop.ITEMS.filter { it.kind == com.caudal.finanzas.domain.ShopKind.ICON }.forEach { item ->
+            val name = android.content.ComponentName(ctx, "com.caudal.finanzas.Launcher_" + item.id.removePrefix("icon_"))
+            val state = if (item.id == id) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            runCatching { pm.setComponentEnabledSetting(name, state, android.content.pm.PackageManager.DONT_KILL_APP) }
+        }
+        prefs.setAppIcon(id)
+    }
+
     fun skipRoundUp(week: Long) = prefs.setRoundUpWeek(week)
     fun moveRoundUp(fromId: Long, toId: Long, amount: Double, week: Long) {
         prefs.setRoundUpWeek(week)

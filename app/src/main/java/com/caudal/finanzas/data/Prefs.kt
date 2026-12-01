@@ -90,6 +90,18 @@ data class Settings(
     val weeklyTip: Boolean = true,
     /** Acciones de la revisión de suscripciones que ya marcaste. */
     val reviewedSubs: Set<String> = emptySet(),
+    /** Días (epochDay) que has entrado a la app, separados por comas: la racha. */
+    val visitsRaw: String = "",
+    /** Litros de leche ya gastados en la tienda o dando de comer a la vaca. */
+    val milkSpent: Int = 0,
+    /** Cosas de la tienda ya canjeadas. */
+    val owned: Set<String> = emptySet(),
+    /** Estilo de la app y icono elegidos (ids de `Shop`). */
+    val style: String = com.caudal.finanzas.domain.Shop.DEFAULT_STYLE,
+    val appIcon: String = com.caudal.finanzas.domain.Shop.DEFAULT_ICON,
+    /** Salud de la vaca (0–100) y último día ya contado (0 = aún no ha llegado). */
+    val petHealth: Int = com.caudal.finanzas.domain.VacaPet.START,
+    val petDay: Long = 0,
 ) {
     companion object { const val NONE = -1L }
 }
@@ -160,6 +172,13 @@ class Prefs private constructor(context: Context) {
         weeklyTip = sp.getBoolean(WEEKLY_TIP, true),
         reviewedSubs = sp.getStringSet(REVIEWED_SUBS, emptySet()) ?: emptySet(),
         goalsRaw = sp.getString(GOALS, null) ?: legacyGoal(),
+        visitsRaw = sp.getString(VISITS, "") ?: "",
+        milkSpent = sp.getInt(MILK_SPENT, 0),
+        owned = sp.getStringSet(OWNED, emptySet()) ?: emptySet(),
+        style = sp.getString(STYLE, null) ?: com.caudal.finanzas.domain.Shop.DEFAULT_STYLE,
+        appIcon = sp.getString(APP_ICON, null) ?: com.caudal.finanzas.domain.Shop.DEFAULT_ICON,
+        petHealth = sp.getInt(PET_HEALTH, com.caudal.finanzas.domain.VacaPet.START),
+        petDay = sp.getLong(PET_DAY, 0),
     )
 
     /** El objetivo único de antes pasa a ser el primero de la lista. */
@@ -240,6 +259,22 @@ class Prefs private constructor(context: Context) {
         putString(CHALLENGE, "")
     }
     fun setRoundUpWeek(v: Long) = edit { putLong(ROUND_UP, v) }
+    /** Apunta que hoy has entrado (para la racha). No escribe si ya estaba. */
+    fun recordVisit(today: Long) {
+        val raw = sp.getString(VISITS, "") ?: ""
+        if (today in com.caudal.finanzas.domain.Visits.parse(raw)) return
+        edit { putString(VISITS, com.caudal.finanzas.domain.Visits.add(raw, today)) }
+    }
+    fun setPet(health: Int, day: Long) = edit { putInt(PET_HEALTH, health); putLong(PET_DAY, day) }
+    /** Dar de comer a la vaca: gasta leche y sube la salud. */
+    fun feedPet(litres: Int, health: Int) = edit { putInt(MILK_SPENT, sp.getInt(MILK_SPENT, 0) + litres); putInt(PET_HEALTH, health) }
+    /** Canjear algo de la tienda. */
+    fun buy(id: String, price: Int) = edit {
+        putInt(MILK_SPENT, sp.getInt(MILK_SPENT, 0) + price)
+        putStringSet(OWNED, (sp.getStringSet(OWNED, emptySet()) ?: emptySet()) + id)
+    }
+    fun setStyle(id: String) = edit { putString(STYLE, id) }
+    fun setAppIcon(id: String) = edit { putString(APP_ICON, id) }
     fun toggleReviewedSub(key: String) {
         val now = sp.getStringSet(REVIEWED_SUBS, emptySet()) ?: emptySet()
         edit { putStringSet(REVIEWED_SUBS, if (key in now) now - key else now + key) }
@@ -319,6 +354,13 @@ class Prefs private constructor(context: Context) {
         private const val TRIPS = "trips"
         private const val CHALLENGE = "challenge"
         private const val CHALLENGES_DONE = "challenges_done"
+        private const val VISITS = "visits"
+        private const val MILK_SPENT = "milk_spent"
+        private const val OWNED = "shop_owned"
+        private const val STYLE = "app_style"
+        private const val APP_ICON = "app_icon"
+        private const val PET_HEALTH = "pet_health"
+        private const val PET_DAY = "pet_day"
         private const val ROUND_UP = "round_up_week"
         private const val SEEN_NEWS = "seen_news"
         private const val RECENT_TICKERS = "recent_tickers"

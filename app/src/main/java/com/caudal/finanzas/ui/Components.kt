@@ -184,7 +184,7 @@ fun MCard(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.pressScale(source) else Modifier)
-            .then(if (!p.isDark) Modifier.shadow(4.dp, CardShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000)) else Modifier)
+            // Plana, sin sombra: blanco sobre gris claro basta para separar.
             .clip(CardShape)
             .background(color)
             .border(1.dp, p.cardBorder, CardShape)

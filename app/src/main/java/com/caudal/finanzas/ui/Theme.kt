@@ -51,45 +51,45 @@ data class Palette(
 
 // Estilo neutro tipo iOS: grises limpios, tarjetas con borde fino y color solo en los datos.
 val LightPalette = Palette(
-    bg = Color(0xFFF6F1E6),        // Leche
-    card = Color(0xFFFFFDF8),
-    ink = Color(0xFF17150F),       // Tinta
-    muted = Color(0xFF7C7566),
-    line = Color(0xFFE7DFCF),
-    chip = Color(0xFFEDE6D6),
-    brand = Color(0xFF2E6B3F),     // Prado
-    onBrand = Color(0xFFFFFDF8),
-    accent = Color(0xFF2E6B3F),
-    mint = Color(0xFFFFFDF8),
-    mintDeep = Color(0xFFF1EADC),
-    gain = Color(0xFF2E6B3F),
-    loss = Color(0xFFC2415C),      // Ubre fuerte
-    debt = Color(0xFFB7791F),      // Heno oscuro
+    bg = Color(0xFFF4F4F4),        // gris muy claro
+    card = Color(0xFFFFFFFF),      // tarjetas blancas, sin borde
+    ink = Color(0xFF141414),
+    muted = Color(0xFF7A7A7A),
+    line = Color(0xFFE6E6E6),
+    chip = Color(0xFFEDEDED),
+    brand = Color(0xFF141414),     // botones: píldora negra
+    onBrand = Color(0xFFFFFFFF),
+    accent = Color(0xFF1D63E0),    // azul eléctrico
+    mint = Color(0xFFFFFFFF),
+    mintDeep = Color(0xFFEDEDED),
+    gain = Color(0xFF1E9E4A),
+    loss = Color(0xFFE0356F),
+    debt = Color(0xFFD97B1A),
     isDark = false,
-    cardBorder = Color(0x0F17150F),
-    glass = Color(0xEBFFFDF8),
-    glow = Color(0xFFDCEBD3),      // Pasto
+    cardBorder = Color.Transparent,
+    glass = Color(0xF2FFFFFF),
+    glow = Color(0xFFFFFFFF),      // fondo limpio, sin tinte
 )
 
 val DarkPalette = Palette(
-    bg = Color(0xFF12110D),
-    card = Color(0xFF1E1C17),
-    ink = Color(0xFFF6F1E6),
-    muted = Color(0xFFA39C8C),
-    line = Color(0xFF34302A),
-    chip = Color(0xFF2B2822),
-    brand = Color(0xFF8FC79A),
-    onBrand = Color(0xFF12110D),
-    accent = Color(0xFF8FC79A),
-    mint = Color(0xFF1E1C17),
-    mintDeep = Color(0xFF191712),
-    gain = Color(0xFF8FC79A),
-    loss = Color(0xFFF08AA0),
-    debt = Color(0xFFE9B949),
+    bg = Color(0xFF111111),
+    card = Color(0xFF1C1C1C),
+    ink = Color(0xFFF4F4F4),
+    muted = Color(0xFF9A9A9A),
+    line = Color(0xFF2E2E2E),
+    chip = Color(0xFF262626),
+    brand = Color(0xFFF4F4F4),
+    onBrand = Color(0xFF111111),
+    accent = Color(0xFF6E9BFF),
+    mint = Color(0xFF1C1C1C),
+    mintDeep = Color(0xFF181818),
+    gain = Color(0xFFA8F06A),
+    loss = Color(0xFFFF7FA8),
+    debt = Color(0xFFFFE45C),
     isDark = true,
-    cardBorder = Color(0x24F6F1E6),
-    glass = Color(0xE01E1C17),
-    glow = Color(0xFF2A3A2C),
+    cardBorder = Color.Transparent,
+    glass = Color(0xEB1C1C1C),
+    glow = Color(0xFF1A1A1A),
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -100,8 +100,8 @@ val P: Palette
 
 /** Colores fijos por tipo de patrimonio y por categoría. */
 val SeriesColors = listOf(
-    Color(0xFF2E6B3F), Color(0xFFE0607A), Color(0xFFE9B949), Color(0xFF6E9C7A),
-    Color(0xFFA07A52), Color(0xFFF2A9B6), Color(0xFFB7791F), Color(0xFF9FC9A8),
+    Color(0xFF1D63E0), Color(0xFFFF5FA8), Color(0xFFF2B705), Color(0xFF3FBF4F),
+    Color(0xFFF27B2F), Color(0xFF29B6C9), Color(0xFFE0356F), Color(0xFF7FCB3A),
 )
 
 // Compatibilidad con código que usa estos nombres.
@@ -144,9 +144,32 @@ private val AppTypography = Typography().run {
 // Etiqueta pequeña encima de un dato: en minúscula normal y sin espaciar (las mayúsculas espaciadas sonaban a plantilla).
 val OverlineStyle = TextStyle(fontFamily = InterFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
 
+// Estilos que se canjean con leche (ids de `Shop`).
+private val PradoPalette = LightPalette.copy(
+    bg = Color(0xFFF6F1E6), card = Color(0xFFFFFDF8), ink = Color(0xFF17150F), muted = Color(0xFF7C7566),
+    line = Color(0xFFE7DFCF), chip = Color(0xFFEDE6D6), brand = Color(0xFF2E6B3F), onBrand = Color(0xFFFFFDF8),
+    accent = Color(0xFF2E6B3F), mint = Color(0xFFFFFDF8), mintDeep = Color(0xFFF1EADC), gain = Color(0xFF2E6B3F),
+    loss = Color(0xFFC2415C), debt = Color(0xFFB7791F), glass = Color(0xEBFFFDF8), glow = Color(0xFFDCEBD3),
+)
+private val ChiclePalette = LightPalette.copy(
+    bg = Color(0xFFFFF0F7), chip = Color(0xFFFFDDEE), line = Color(0xFFF8D2E4), accent = Color(0xFFE0356F),
+    mintDeep = Color(0xFFFFE4F1), glow = Color(0xFFFFD6EE),
+)
+private val LimonPalette = LightPalette.copy(
+    bg = Color(0xFFFFFBE0), chip = Color(0xFFFFF2B0), line = Color(0xFFF2E7AE), mintDeep = Color(0xFFFFF5C4), glow = Color(0xFFFFF29A),
+)
+
 @Composable
-fun CaudalTheme(content: @Composable () -> Unit) {
-    val p = if (isSystemInDarkTheme()) DarkPalette else LightPalette
+fun CaudalTheme(style: String = com.caudal.finanzas.domain.Shop.DEFAULT_STYLE, content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val p = when {
+        style == "style_noche" -> DarkPalette
+        dark -> DarkPalette
+        style == "style_prado" -> PradoPalette
+        style == "style_chicle" -> ChiclePalette
+        style == "style_limon" -> LimonPalette
+        else -> LightPalette
+    }
     val scheme = (if (p.isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.brand,
         onPrimary = p.onBrand,

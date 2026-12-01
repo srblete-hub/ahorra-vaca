@@ -242,6 +242,20 @@ class AppTourTest {
         compose.waitUntil(5_000) { exists("En el banco") }
         closeCelebration()
         shot("05_inicio")
+        // La racha, la leche, la vaca y la tienda.
+        compose.onNodeWithContentDescription("Tu racha").performClick()
+        compose.waitUntil(5_000) { exists("Metas de racha") }
+        shot("05b_racha")
+        back()
+        compose.waitUntil(5_000) { exists("En el banco") }
+        compose.onNodeWithContentDescription("Tu leche").performClick()
+        compose.waitUntil(5_000) { exists("Canjear") }
+        shot("05c_leche_vaca")
+        compose.onNodeWithText("Canjear").performClick()
+        compose.waitUntil(5_000) { exists("Iconos para tu móvil") }
+        shot("05d_leche_tienda")
+        back()
+        compose.waitUntil(5_000) { exists("En el banco") }
         scrollTo("LA SEMANA")
         compose.onNodeWithText("LA SEMANA", substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5_000) { exists("Ideal: ~") }

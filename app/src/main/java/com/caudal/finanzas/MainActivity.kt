@@ -33,10 +33,11 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         hideStatusBar()
         setContent {
-            CaudalTheme {
+            val settings by appVm.settings.collectAsStateWithLifecycle()
+            // El estilo que hayas canjeado con leche en la tienda.
+            CaudalTheme(settings.style) {
                 val hasAccount by appVm.hasAccount.collectAsStateWithLifecycle()
                 val unlocked by appVm.unlocked.collectAsStateWithLifecycle()
-                val settings by appVm.settings.collectAsStateWithLifecycle()
                 // Bloquear capturas es opcional (Ajustes → Seguridad).
                 androidx.compose.runtime.LaunchedEffect(settings.blockScreenshots) {
                     if (settings.blockScreenshots) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -130,6 +131,8 @@ class MainActivity : FragmentActivity() {
     /** Si la app ha estado en segundo plano más de 30 s, vuelve a pedir huella o PIN. */
     override fun onStart() {
         super.onStart()
+        // Racha: hoy has entrado a mirar tus cuentas.
+        com.caudal.finanzas.data.Prefs.get(this).recordVisit(java.time.LocalDate.now().toEpochDay())
         if (backgroundedAt != 0L && SystemClock.elapsedRealtime() - backgroundedAt > RELOCK_AFTER_MS) appVm.lock()
         backgroundedAt = 0L
     }

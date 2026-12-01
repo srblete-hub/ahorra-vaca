@@ -111,7 +111,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
 private val Tab.barLabel get() = if (this == Tab.BUDGET) "Movimientos" else label
 
 /** Pantallas que se abren por encima de las pestañas. */
-enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS }
+enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS, STREAK, MILK }
 
 /** Lo común a todas las pestañas: márgenes, abrir formularios y los botones de la cabecera. */
 data class ScreenArgs(
@@ -279,6 +279,18 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                     Overlay.AGE -> com.caudal.finanzas.ui.screens.FinancialAgeScreen(vm, onEdit, onBack = { overlay = null })
                 Overlay.WRAPPED -> com.caudal.finanzas.ui.screens.WrappedScreen(vm, settings.userName, onBack = { overlay = null })
                 Overlay.NEWS -> com.caudal.finanzas.ui.screens.NewsScreen(vm, onBack = { overlay = null })
+                Overlay.STREAK -> com.caudal.finanzas.ui.screens.StreakScreen(settings, onBack = { overlay = null })
+                Overlay.MILK -> {
+                    val planning by vm.planning.collectAsStateWithLifecycle()
+                    val wallet = com.caudal.finanzas.ui.screens.milkWallet(settings, planning?.achievements?.count { it.unlocked } ?: 0)
+                    com.caudal.finanzas.ui.screens.MilkScreen(
+                        settings, wallet,
+                        onFeed = { vm.feedPet(it, wallet.balance) },
+                        onBuy = { vm.buy(it, wallet.balance) },
+                        onUse = { if (it.kind == com.caudal.finanzas.domain.ShopKind.STYLE) vm.setStyle(it.id) else vm.setAppIcon(it.id) },
+                        onBack = { overlay = null },
+                    )
+                }
                 }
             } else if (shown.startsWith("account:")) {
                 BackHandler { openAccount = null }
@@ -496,8 +508,9 @@ private fun Tab.barIcon(selected: Boolean): ImageVector = when (this) {
 @Composable
 private fun BottomBar(tab: Tab, settings: com.caudal.finanzas.data.Settings, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val p = P
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val barColor = if (dark) Color(0xFF302C24) else Vaca.Tinta
+    val dark = P.isDark
+    // Barra blanca flotante con la pestaña activa en un círculo negro (en oscuro, gris con lima).
+    val barColor = if (dark) Color(0xFF262626) else Color.White
     val shape = RoundedCornerShape(32.dp)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val index = Tab.entries.indexOf(tab)
@@ -522,7 +535,7 @@ private fun BottomBar(tab: Tab, settings: com.caudal.finanzas.data.Settings, onT
                 androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
                 label = "indicador",
             )
-            Box(Modifier.offset(x = x, y = 6.dp).size(width = 56.dp, height = 32.dp).clip(CircleShape).background(Vaca.Pasto))
+            Box(Modifier.offset(x = x, y = 6.dp).size(width = 56.dp, height = 32.dp).clip(CircleShape).background(if (dark) Vaca.Pasto else Vaca.Tinta))
             Row(Modifier.fillMaxSize()) {
                 Tab.entries.forEach { t ->
                     BarItem(t, t == tab, settings, Modifier.weight(1f)) {
@@ -541,7 +554,9 @@ private fun BarItem(tab: Tab, selected: Boolean, settings: com.caudal.finanzas.d
     val pressed by source.collectIsPressedAsState()
     // Al tocar, el icono se hunde un poco al momento: la barra responde al dedo, no al soltar.
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.92f else 1f, androidx.compose.animation.core.tween(120), label = "pulsar")
-    val tint by androidx.compose.animation.animateColorAsState(if (selected) Vaca.Prado else Vaca.Leche.copy(alpha = 0.72f), androidx.compose.animation.core.tween(180), label = "icono")
+    val dark = P.isDark
+    val idle = if (dark) Vaca.Leche.copy(alpha = 0.72f) else Vaca.Tinta.copy(alpha = 0.55f)
+    val tint by androidx.compose.animation.animateColorAsState(if (selected) (if (dark) Vaca.Tinta else Color.White) else idle, androidx.compose.animation.core.tween(180), label = "icono")
     Column(
         modifier.fillMaxHeight()
             .selectable(selected = selected, interactionSource = source, indication = null, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)
@@ -550,7 +565,7 @@ private fun BarItem(tab: Tab, selected: Boolean, settings: com.caudal.finanzas.d
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(width = 56.dp, height = 32.dp).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
-            if (tab == Tab.PROFILE) Avatar(settings.userName, settings.avatarVersion, 24.dp, ring = if (selected) Vaca.Prado else null)
+            if (tab == Tab.PROFILE) Avatar(settings.userName, settings.avatarVersion, 24.dp, ring = if (selected) Vaca.Heno else null)
             else Icon(tab.barIcon(selected), null, Modifier.size(24.dp), tint = tint)
         }
         Spacer(Modifier.height(4.dp))
@@ -558,7 +573,7 @@ private fun BarItem(tab: Tab, selected: Boolean, settings: com.caudal.finanzas.d
             tab.barLabel, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) Vaca.Leche else Vaca.Leche.copy(alpha = 0.72f),
+            color = if (selected) (if (dark) Vaca.Leche else Vaca.Tinta) else idle,
         )
     }
 }

@@ -60,6 +60,12 @@ object PaymentParser {
         "refund", "returned", "chargeback", "reversal",
     )
 
+    /** El primer importe del texto (para transferencias recibidas). */
+    fun firstAmount(text: String): Double? {
+        val (raw, _) = AMOUNT_AFTER.find(text)?.let { it.groupValues[1] to it.groupValues[2] } ?: AMOUNT_BEFORE.find(text)?.let { it.groupValues[2] to it.groupValues[1] } ?: return null
+        return parseNumber(raw)
+    }
+
     fun looksLikeEmail(title: String?, text: String?): Boolean = EMAIL_LIKE.containsMatchIn(listOfNotNull(title, text).joinToString("\n"))
 
     /** Una devolución con su importe y comercio (para apuntarla como ingreso). */

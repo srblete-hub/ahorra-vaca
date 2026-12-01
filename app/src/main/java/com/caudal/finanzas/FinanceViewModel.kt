@@ -494,6 +494,12 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch { applyMonthlyInterest() }
         viewModelScope.launch { markPaidSalary() }
+        // Ingresos de Google Ireland ya apuntados (más de 100 €, del 21 al 24) que no estaban enlazados a YouTube.
+        viewModelScope.launch {
+            val yt = com.caudal.finanzas.domain.YouTubeIncome.source(dao.incomeSources().first()) ?: return@launch
+            dao.incomes().first().filter { it.sourceId == null && com.caudal.finanzas.domain.YouTubeIncome.matches(it.note, it.amount, java.time.LocalDate.ofEpochDay(it.epochDay)) }
+                .forEach { dao.upsertIncome(it.copy(sourceId = yt.id)) }
+        }
         // Suscripciones y recibos cuyo día de cobro ha llegado: se descuentan solos.
         viewModelScope.launch { runCatching { com.caudal.finanzas.payments.BillCharger.chargeDue(getApplication()) } }
     }
@@ -598,7 +604,9 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
                 val cat = com.caudal.finanzas.domain.Classifier.bucketFor(tag, cats) ?: cats.firstOrNull { !it.isSavings }?.id ?: return@forEach
                 dao.upsertExpense(Expense(categoryId = cat, amount = -r.amount, note = note, epochDay = r.date.toEpochDay(), accountId = accountId, sourceApp = "Extracto", tag = tag.name, rawText = r.concept.take(300)))
             } else {
-                dao.upsertIncome(Income(sourceId = null, amount = r.amount, note = note, epochDay = r.date.toEpochDay(), accountId = accountId))
+                // La nómina de YouTube (Google Ireland, más de 100 €, del 21 al 24) se enlaza a su fuente.
+                val yt = if (com.caudal.finanzas.domain.YouTubeIncome.matches(r.concept, r.amount, r.date)) com.caudal.finanzas.domain.YouTubeIncome.source(dao.incomeSources().first()) else null
+                dao.upsertIncome(Income(sourceId = yt?.id, amount = r.amount, note = yt?.name ?: note, epochDay = r.date.toEpochDay(), accountId = accountId))
             }
             n++
         }

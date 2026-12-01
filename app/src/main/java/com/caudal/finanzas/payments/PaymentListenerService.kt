@@ -45,6 +45,15 @@ class PaymentListenerService : NotificationListenerService() {
             scope.launch { PaymentRecorder.recordBizum(applicationContext, b, appName) }
             return
         }
+        // La nómina de YouTube: transferencia de Google Ireland de más de 100 € del 21 al 24.
+        if (wallet == null && !PaymentParser.looksLikeEmail(title, text)) {
+            val full = listOfNotNull(title, text).joinToString(" ")
+            val amount = PaymentParser.firstAmount(full)
+            if (amount != null && com.caudal.finanzas.domain.YouTubeIncome.matches(full, amount, LocalDate.now())) {
+                scope.launch { PaymentRecorder.recordYouTube(applicationContext, amount) }
+                return
+            }
+        }
         // Una devolución del banco o de la cartera: es dinero que vuelve, se apunta como ingreso.
         if (!PaymentParser.looksLikeEmail(title, text) && (wallet != null || PaymentParser.BANK_APPS.containsKey(pkg))) {
             PaymentParser.parseRefund(title, text)?.let { r ->
@@ -99,6 +108,17 @@ object PaymentRecorder {
     }
 
     private const val DUPLICATE_WINDOW_MS = 3 * 60_000L
+
+    /** Nómina de YouTube (Google Ireland): ingreso enlazado a la fuente de YouTube, sin repetir el mismo aviso. */
+    suspend fun recordYouTube(context: Context, amount: Double, now: Long = System.currentTimeMillis()) {
+        val dao = FinanceDatabase.get(context).dao()
+        val source = com.caudal.finanzas.domain.YouTubeIncome.source(dao.incomeSources().first())
+        val month = java.time.YearMonth.now()
+        if (source != null && dao.incomes().first().any { it.sourceId == source.id && java.time.YearMonth.from(LocalDate.ofEpochDay(it.epochDay)) == month }) return
+        val settings = Prefs.get(context).settings.value
+        val accountId = source?.accountId ?: settings.cardAccountId.takeIf { id -> id != Settings.NONE && dao.accounts().first().any { it.id == id } }
+        dao.saveIncome(com.caudal.finanzas.data.Income(sourceId = source?.id, amount = amount, note = source?.name ?: "YouTube", epochDay = LocalDate.now().toEpochDay(), accountId = accountId, createdAt = now))
+    }
 
     /** Devolución: ingreso en la cuenta de la tarjeta ("Devolución · Amazon"), sin repetir el mismo aviso. */
     suspend fun recordRefund(context: Context, r: DetectedPayment, now: Long = System.currentTimeMillis()) {

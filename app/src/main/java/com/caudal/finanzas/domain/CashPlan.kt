@@ -57,6 +57,9 @@ object CashPlanner {
         IncomeMath.forMonth(d.sources, d.incomes, m).sources.filter { it.source.id != salary.id && !it.isReceived && it.amount > 0 }.forEach { sm ->
             val s = sm.source
             if (s.accountId != null && s.accountId !in bankIds) return@forEach
+            // Si su plazo de este mes ya pasó y no se ha apuntado, no se cuenta como dinero que va a entrar
+            // (o entró y no está apuntado, y entonces ya está en el saldo; o no va a venir).
+            if (m.atDay(min(maxOf(s.dayTo, s.dayFrom), m.lengthOfMonth())).isBefore(today)) return@forEach
             val date = m.atDay(min(s.dayFrom, m.lengthOfMonth())).let { if (it.isBefore(today)) today else it }
             if (date.isBefore(payday)) {
                 val amount = if (s.variable && sm.confirmed == null) Math.floor(sm.amount * 0.7 / 5) * 5 else sm.amount

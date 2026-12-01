@@ -207,3 +207,21 @@ object Events {
         }.takeIf { it.isNotEmpty() }
     }
 }
+
+
+// ---------- Nómina de YouTube ----------
+
+/**
+ * Lo que paga YouTube llega como transferencia de Google Ireland. Un ingreso de Google Ireland de más de 100 €
+ * entre el día 21 y el 24 es la nómina de YouTube: se enlaza a esa fuente y cuenta como cobrada.
+ */
+object YouTubeIncome {
+    fun matches(note: String, amount: Double, date: java.time.LocalDate): Boolean {
+        val n = Classifier.normalize(note)
+        return amount > 100 && date.dayOfMonth in 21..24 && ("google ireland" in n || "google ire" in n || "youtube" in n)
+    }
+
+    /** La fuente de YouTube: la que se llama así o, si no, la variable que cobra hacia el 22. */
+    fun source(sources: List<com.caudal.finanzas.data.IncomeSource>): com.caudal.finanzas.data.IncomeSource? =
+        sources.firstOrNull { "youtube" in Classifier.normalize(it.name) } ?: sources.firstOrNull { it.variable && it.dayFrom in 18..26 }
+}

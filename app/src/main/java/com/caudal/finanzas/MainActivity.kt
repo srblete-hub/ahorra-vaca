@@ -54,8 +54,10 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    // La app tiene una sola ventana (singleTask): si ya estaba abierta, lo compartido llega aquí.
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleShare(intent)
     }
 
@@ -85,7 +87,17 @@ class MainActivity : FragmentActivity() {
             }
         }
         if (intent?.action != android.content.Intent.ACTION_SEND) return
-        val type = intent.type ?: return
+        // Un archivo que no es imagen ni texto: en vez de no hacer nada, se dice qué ha llegado.
+        val stream = androidx.core.content.IntentCompat.getParcelableExtra(intent, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        val type = intent.type ?: stream?.let { contentResolver.getType(it) } ?: run {
+            if (stream != null) appVm.sharedStatement.value = (runCatching { contentResolver.openInputStream(stream)?.use { it.readBytes() } }.getOrNull() ?: ByteArray(0)) to (displayName(stream) ?: "archivo")
+            return
+        }
+        if (stream != null && !type.startsWith("image/") && !type.startsWith("text/plain")) {
+            appVm.sharedStatement.value = (runCatching { contentResolver.openInputStream(stream)?.use { it.readBytes() } }.getOrNull() ?: ByteArray(0)) to (displayName(stream) ?: type)
+            return
+        }
         val today = java.time.LocalDate.now()
         if (type.startsWith("image/")) {
             val uri = androidx.core.content.IntentCompat.getParcelableExtra(intent, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java) ?: return

@@ -111,7 +111,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
 private val Tab.barLabel get() = if (this == Tab.BUDGET) "Movimientos" else label
 
 /** Pantallas que se abren por encima de las pestañas. */
-enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS, STREAK, MILK }
+enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS, STREAK, MILK, PET }
 
 /** Lo común a todas las pestañas: márgenes, abrir formularios y los botones de la cabecera. */
 data class ScreenArgs(
@@ -288,6 +288,44 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                         onFeed = { vm.feedPet(it, wallet.balance) },
                         onBuy = { vm.buy(it, wallet.balance) },
                         onUse = { if (it.kind == com.caudal.finanzas.domain.ShopKind.STYLE) vm.setStyle(it.id) else vm.setAppIcon(it.id) },
+                        onBack = { overlay = null },
+                        startTab = 1,
+                        onPet = { overlay = Overlay.PET },
+                    )
+                }
+                // El prado: la vaca como un juego (darle leche, misiones para ganar más).
+                Overlay.PET -> {
+                    val planning by vm.planning.collectAsStateWithLifecycle()
+                    val pl = planning
+                    val wallet = com.caudal.finanzas.ui.screens.milkWallet(settings, pl?.achievements?.count { it.unlocked } ?: 0)
+                    val todayDay = java.time.LocalDate.now()
+                    val visits = com.caudal.finanzas.domain.Visits.of(com.caudal.finanzas.domain.Visits.parse(settings.visitsRaw), todayDay.toEpochDay())
+                    val petToday = pl?.let { p ->
+                        val allowance = p.budget?.base?.takeIf { it > 0 }?.let { it / java.time.YearMonth.now().lengthOfMonth() } ?: p.safe.perDay
+                        val spent = p.data.spending.filter { !com.caudal.finanzas.domain.Budgeting.isFixed(it, p.data.bills) && it.epochDay == p.data.today.toEpochDay() }.sumOf { it.amount }
+                        com.caudal.finanzas.ui.screens.PetToday(spent, allowance)
+                    }
+                    val quests = buildList {
+                        if (pl != null) {
+                            val perDay = com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer)?.perDayBefore ?: 0.0
+                            val active = settings.challengeRaw.split('|').takeIf { it.size == 2 }?.let { (id, day) ->
+                                com.caudal.finanzas.domain.Challenges.byId(id)?.let { c -> day.toLongOrNull()?.let { com.caudal.finanzas.domain.Challenges.status(pl.data, c, java.time.LocalDate.ofEpochDay(it), perDay) } }
+                            }
+                            if (active != null && !active.done && active.failedOn == null) {
+                                add(com.caudal.finanzas.ui.screens.PetQuest("Reto: ${active.challenge.title}", "Día ${active.day} de ${active.challenge.days}", active.challenge.litres, active.progress.toFloat()))
+                            } else com.caudal.finanzas.domain.Challenges.suggest(pl.data).firstOrNull()?.let { c ->
+                                add(com.caudal.finanzas.ui.screens.PetQuest("Reto: ${c.title}", c.hint, c.litres, 0f, "Empezar reto") { vm.startChallenge(c.id) })
+                            }
+                        }
+                        visits.nextGoal?.let { g -> add(com.caudal.finanzas.ui.screens.PetQuest("Racha de $g días", "Llevas ${visits.current}. Entra cada día a mirar tus cuentas.", visits.nextReward ?: 0, visits.current / g.toFloat())) }
+                        pl?.achievements?.filter { !it.unlocked }?.sortedByDescending { it.progress }?.take(3)?.forEach { a ->
+                            add(com.caudal.finanzas.ui.screens.PetQuest("Logro: ${a.title}", a.description, com.caudal.finanzas.domain.Milk.PER_ACHIEVEMENT, a.progress.toFloat()))
+                        }
+                    }
+                    com.caudal.finanzas.ui.screens.PetGameScreen(
+                        settings.petHealth, wallet, visits, petToday, quests,
+                        onFeed = { vm.feedPet(it, wallet.balance) },
+                        onShop = { overlay = Overlay.MILK },
                         onBack = { overlay = null },
                     )
                 }
@@ -510,7 +548,7 @@ private fun BottomBar(tab: Tab, settings: com.caudal.finanzas.data.Settings, onT
     val p = P
     val dark = P.isDark
     // Barra blanca flotante con la pestaña activa en un círculo negro (en oscuro, gris con lima).
-    val barColor = if (dark) Color(0xFF262626) else Color.White
+    val barColor = if (dark) Color(0xFF17151F) else Color.White
     val shape = RoundedCornerShape(32.dp)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val index = Tab.entries.indexOf(tab)
@@ -535,7 +573,7 @@ private fun BottomBar(tab: Tab, settings: com.caudal.finanzas.data.Settings, onT
                 androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
                 label = "indicador",
             )
-            Box(Modifier.offset(x = x, y = 6.dp).size(width = 56.dp, height = 32.dp).clip(CircleShape).background(if (dark) Vaca.Pasto else Vaca.Tinta))
+            Box(Modifier.offset(x = x, y = 6.dp).size(width = 56.dp, height = 32.dp).clip(CircleShape).background(if (dark) Vaca.Prado.copy(alpha = 0.3f) else Vaca.Pasto))
             Row(Modifier.fillMaxSize()) {
                 Tab.entries.forEach { t ->
                     BarItem(t, t == tab, settings, Modifier.weight(1f)) {
@@ -555,8 +593,8 @@ private fun BarItem(tab: Tab, selected: Boolean, settings: com.caudal.finanzas.d
     // Al tocar, el icono se hunde un poco al momento: la barra responde al dedo, no al soltar.
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.92f else 1f, androidx.compose.animation.core.tween(120), label = "pulsar")
     val dark = P.isDark
-    val idle = if (dark) Vaca.Leche.copy(alpha = 0.72f) else Vaca.Tinta.copy(alpha = 0.55f)
-    val tint by androidx.compose.animation.animateColorAsState(if (selected) (if (dark) Vaca.Tinta else Color.White) else idle, androidx.compose.animation.core.tween(180), label = "icono")
+    val idle = if (dark) Vaca.Leche.copy(alpha = 0.6f) else Color(0xFF8E8E93)
+    val tint by androidx.compose.animation.animateColorAsState(if (selected) (if (dark) Color(0xFFA99CFF) else Vaca.Prado) else idle, androidx.compose.animation.core.tween(180), label = "icono")
     Column(
         modifier.fillMaxHeight()
             .selectable(selected = selected, interactionSource = source, indication = null, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)
@@ -565,7 +603,7 @@ private fun BarItem(tab: Tab, selected: Boolean, settings: com.caudal.finanzas.d
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(width = 56.dp, height = 32.dp).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
-            if (tab == Tab.PROFILE) Avatar(settings.userName, settings.avatarVersion, 24.dp, ring = if (selected) Vaca.Heno else null)
+            if (tab == Tab.PROFILE) Avatar(settings.userName, settings.avatarVersion, 24.dp, ring = if (selected) Vaca.Prado else null)
             else Icon(tab.barIcon(selected), null, Modifier.size(24.dp), tint = tint)
         }
         Spacer(Modifier.height(4.dp))

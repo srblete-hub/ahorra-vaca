@@ -249,9 +249,16 @@ class AppTourTest {
         back()
         compose.waitUntil(5_000) { exists("En el banco") }
         compose.onNodeWithContentDescription("Tu leche").performClick()
-        compose.waitUntil(5_000) { exists("Canjear") }
-        shot("05c_leche_vaca")
-        compose.onNodeWithText("Canjear").performClick()
+        compose.waitUntil(5_000) { exists("Gana más leche") }
+        shot("05c_prado")
+        compose.onNodeWithText("Gana más leche").performClick()
+        compose.waitUntil(5_000) { exists("La leche es lo que salva") }
+        shot("05c2_prado_misiones")
+        back()
+        compose.waitUntil(5_000) { exists("En el banco") }
+        compose.onNodeWithContentDescription("Tu leche").performClick()
+        compose.waitUntil(5_000) { exists("Gana más leche") }
+        compose.onNodeWithContentDescription("Canjear", useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { exists("Iconos para tu móvil") }
         shot("05d_leche_tienda")
         back()

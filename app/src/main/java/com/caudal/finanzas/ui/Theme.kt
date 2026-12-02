@@ -51,20 +51,20 @@ data class Palette(
 
 // Estilo neutro tipo iOS: grises limpios, tarjetas con borde fino y color solo en los datos.
 val LightPalette = Palette(
-    bg = Color(0xFFF4F4F4),        // gris muy claro
-    card = Color(0xFFFFFFFF),      // tarjetas blancas, sin borde
-    ink = Color(0xFF141414),
-    muted = Color(0xFF7A7A7A),
-    line = Color(0xFFE6E6E6),
-    chip = Color(0xFFEDEDED),
-    brand = Color(0xFF141414),     // botones: píldora negra
+    bg = Color(0xFFFFFFFF),        // blanco, como Aave
+    card = Color(0xFFF5F5F7),      // contenedores gris muy claro sobre blanco
+    ink = Color(0xFF0E0E10),
+    muted = Color(0xFF8E8E93),
+    line = Color(0xFFEBEBEF),
+    chip = Color(0xFFEFEFF3),
+    brand = Color(0xFF8B7CFF),     // botones: píldora lavanda
     onBrand = Color(0xFFFFFFFF),
-    accent = Color(0xFF1D63E0),    // azul eléctrico
-    mint = Color(0xFFFFFFFF),
-    mintDeep = Color(0xFFEDEDED),
-    gain = Color(0xFF1E9E4A),
-    loss = Color(0xFFE0356F),
-    debt = Color(0xFFD97B1A),
+    accent = Color(0xFF7B6CF6),
+    mint = Color(0xFFF5F5F7),
+    mintDeep = Color(0xFFEFEFF3),
+    gain = Color(0xFF1FAF5A),
+    loss = Color(0xFFE5486A),
+    debt = Color(0xFFE08A1E),
     isDark = false,
     cardBorder = Color.Transparent,
     glass = Color(0xF2FFFFFF),
@@ -72,24 +72,24 @@ val LightPalette = Palette(
 )
 
 val DarkPalette = Palette(
-    bg = Color(0xFF111111),
-    card = Color(0xFF1C1C1C),
-    ink = Color(0xFFF4F4F4),
-    muted = Color(0xFF9A9A9A),
-    line = Color(0xFF2E2E2E),
-    chip = Color(0xFF262626),
-    brand = Color(0xFFF4F4F4),
-    onBrand = Color(0xFF111111),
-    accent = Color(0xFF6E9BFF),
-    mint = Color(0xFF1C1C1C),
-    mintDeep = Color(0xFF181818),
-    gain = Color(0xFFA8F06A),
-    loss = Color(0xFFFF7FA8),
-    debt = Color(0xFFFFE45C),
+    bg = Color(0xFF0B0A12),        // morado casi negro (como el simulador de Aave)
+    card = Color(0xFF17151F),
+    ink = Color(0xFFF5F4FA),
+    muted = Color(0xFF9A97A8),
+    line = Color(0xFF2A2735),
+    chip = Color(0xFF221F2C),
+    brand = Color(0xFFA99CFF),
+    onBrand = Color(0xFF0B0A12),
+    accent = Color(0xFFA99CFF),
+    mint = Color(0xFF17151F),
+    mintDeep = Color(0xFF13111A),
+    gain = Color(0xFF4ADE80),
+    loss = Color(0xFFFF7F9A),
+    debt = Color(0xFFF5C542),
     isDark = true,
     cardBorder = Color.Transparent,
-    glass = Color(0xEB1C1C1C),
-    glow = Color(0xFF1A1A1A),
+    glass = Color(0xEB17151F),
+    glow = Color(0xFF0B0A12),
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -100,8 +100,8 @@ val P: Palette
 
 /** Colores fijos por tipo de patrimonio y por categoría. */
 val SeriesColors = listOf(
-    Color(0xFF1D63E0), Color(0xFFFF5FA8), Color(0xFFF2B705), Color(0xFF3FBF4F),
-    Color(0xFFF27B2F), Color(0xFF29B6C9), Color(0xFFE0356F), Color(0xFF7FCB3A),
+    Color(0xFF7B6CF6), Color(0xFFFF8FA3), Color(0xFFF5C542), Color(0xFF3CC98A),
+    Color(0xFF5AA9FF), Color(0xFFFF9F5A), Color(0xFFB59CFF), Color(0xFF2EC4C4),
 )
 
 // Compatibilidad con código que usa estos nombres.
@@ -111,7 +111,9 @@ val Loss: Color @Composable get() = P.loss
 /** La letra de la marca: Bricolage Grotesque (variable), la única de toda la app. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun bricolage(w: Int) = Font(R.font.bricolage_variable, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-val BrandFamily = FontFamily(bricolage(400), bricolage(500), bricolage(600), bricolage(700), bricolage(800))
+/** Estilo Aave: la letra del sistema (Roboto en Android, el equivalente a SF del iPhone). Bricolage queda en el proyecto por si se vuelve. */
+val BrandFamily: FontFamily = FontFamily.SansSerif
+@Suppress("unused") val BricolageFamily = FontFamily(bricolage(400), bricolage(500), bricolage(600), bricolage(700), bricolage(800))
 /** Nombre antiguo, por compatibilidad: ya es la letra de la marca. */
 val InterFamily = BrandFamily
 

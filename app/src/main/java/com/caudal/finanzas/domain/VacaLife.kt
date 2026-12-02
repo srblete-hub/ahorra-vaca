@@ -92,6 +92,12 @@ object VacaPet {
         return h to maxOf(lastDay, today - 1)
     }
 
+    /** Salud con la que se levanta al revivirla. */
+    const val REVIVE_TO = 30
+
+    /** Litros para revivirla (dejarla en [REVIVE_TO]); 0 si no está por debajo. */
+    fun litresToRevive(health: Int) = if (health >= REVIVE_TO) 0 else (REVIVE_TO - health + PER_LITRE - 1) / PER_LITRE
+
     /** Litros que hacen falta para dejarla al máximo. */
     fun litresToFull(health: Int) = (MAX - health + PER_LITRE - 1) / PER_LITRE
 
@@ -117,7 +123,7 @@ object Shop {
         ShopItem("icon_azul", ShopKind.ICON, "Eléctrico", "Azul eléctrico", 15, 0xFF1D63E0),
         ShopItem("icon_noche", ShopKind.ICON, "Medianoche", "Negro total", 15, 0xFF141414),
         ShopItem("icon_oro", ShopKind.ICON, "Vaca de oro", "Para los que ahorran en serio", 40, 0xFFF2B705),
-        ShopItem(DEFAULT_STYLE, ShopKind.STYLE, "Pop", "Gris claro, blanco y colores vivos", 0, 0xFFF4F4F4, 0xFF1D63E0),
+        ShopItem(DEFAULT_STYLE, ShopKind.STYLE, "Lavanda", "Blanco y lavanda, como Aave", 0, 0xFFFFFFFF, 0xFF7B6CF6),
         ShopItem("style_prado", ShopKind.STYLE, "Prado", "Crema y verde, el estilo de antes", 15, 0xFFF6F1E6, 0xFF2E6B3F),
         ShopItem("style_chicle", ShopKind.STYLE, "Chicle", "Todo en rosa", 20, 0xFFFFF0F7, 0xFFE0356F),
         ShopItem("style_limon", ShopKind.STYLE, "Limón", "Amarillo de verano", 20, 0xFFFFFBE0, 0xFF141414),

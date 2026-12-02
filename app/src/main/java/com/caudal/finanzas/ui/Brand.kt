@@ -24,21 +24,20 @@ import androidx.compose.ui.unit.dp
 
 /** Colores de la marca "Ahorra, vaca" que no dependen del tema. */
 object Vaca {
-    // Estilo "pop": fondo gris claro, negro de tinta y colores muy vivos (lima, rosa chicle, amarillo y azul eléctrico).
-    val Leche = Color(0xFFF4F4F4)
-    val Tinta = Color(0xFF141414)
-    /** Azul eléctrico: el color de las tarjetas protagonistas y los enlaces. */
-    val Prado = Color(0xFF1D63E0)
-    val PradoOscuro = Color(0xFF1449A8)
-    /** Lima. */
-    val Pasto = Color(0xFFA8F06A)
-    /** Rosa chicle. */
-    val Ubre = Color(0xFFFF7FC4)
-    val UbreFuerte = Color(0xFFE0356F)
-    val UbreSuave = Color(0xFFFFD6EE)
-    /** Amarillo limón. */
-    val Heno = Color(0xFFFFE45C)
-    val Mancha = Color(0xFF1F1F1F)
+    // Estilo tipo Aave: blanco limpio, lavanda como color principal, verde para lo que entra y casi nada más.
+    val Leche = Color(0xFFF7F7F8)
+    val Tinta = Color(0xFF0E0E10)
+    /** Lavanda fuerte: botones, tarjeta de la racha, barra seleccionada. */
+    val Prado = Color(0xFF7B6CF6)
+    val PradoOscuro = Color(0xFF4B3DC4)
+    /** Lavanda muy clara: fondos de iconos, barras sin seleccionar, píldoras. */
+    val Pasto = Color(0xFFECE8FF)
+    val Ubre = Color(0xFFFF8FA3)
+    val UbreFuerte = Color(0xFFE5486A)
+    val UbreSuave = Color(0xFFFFE3E9)
+    /** Dorado suave de la leche. */
+    val Heno = Color(0xFFF5C542)
+    val Mancha = Color(0xFF1F1F22)
 }
 
 // Las manchas de vaca (mismas formas que la presentación de la marca), en una caja de 320 × 200.
@@ -96,14 +95,5 @@ fun Spots(modifier: Modifier = Modifier, tone: Color = Vaca.Mancha, still: Boole
  */
 @Composable
 fun SpottedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val onInk = P.copy(
-        ink = Vaca.Leche, muted = Vaca.Leche.copy(alpha = 0.7f), line = Vaca.Leche.copy(alpha = 0.14f),
-        chip = Color(0xFF2A2A2A), card = Vaca.Tinta, mint = Vaca.Tinta, gain = Vaca.Pasto, loss = Vaca.Ubre,
-    )
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Vaca.Tinta)) {
-        Spots(Modifier.matchParentSize())
-        CompositionLocalProvider(LocalPalette provides onInk) {
-            Column(Modifier.fillMaxWidth().padding(24.dp), content = content)
-        }
-    }
+    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), content = content)
 }

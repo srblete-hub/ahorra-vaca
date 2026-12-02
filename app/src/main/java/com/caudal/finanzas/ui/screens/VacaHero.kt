@@ -117,7 +117,11 @@ private fun DrawScope.drawVaca(mood: VacaMood, eyeOpen: Float, milk: Boolean) {
     // Cuernos.
     for (side in listOf(-1f, 1f)) {
         val x = 50f + side * 15f
-        val horn = Path().apply { moveTo(x - 4f, 26f); quadraticTo(x + side * 3f, 12f, x + side * 6f, 14f); quadraticTo(x + side * 4f, 22f, x + 4f, 27f); close() }
+        // Cuerno en forma de cono, más lleno (igual que en el diseño de Figma).
+        val horn = Path().apply {
+            moveTo(50f + side * 21f, 27f); quadraticTo(50f + side * 24f, 16f, 50f + side * 28f, 11f)
+            quadraticTo(50f + side * 19f, 13f, 50f + side * 12f, 24f); close()
+        }
         drawPath(horn, Cream)
     }
     // Cuerpo: una judía blandita con volumen (luz arriba a la izquierda, sombra rosada abajo).
@@ -233,7 +237,7 @@ fun HomeGreeting(greeting: String, name: String, avatarVersion: Long, line: Stri
         fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, fontFamily = SerifDisplay, letterSpacing = (-0.8).sp, color = P.ink,
         inlineContent = mapOf(
             "avatar" to InlineTextContent(Placeholder(1.05.em, 1.05.em, PlaceholderVerticalAlign.TextCenter)) {
-                Box(Modifier.fillMaxWidth().fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Vaca.Heno), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Vaca.Pasto), contentAlignment = Alignment.Center) {
                     Avatar(name, avatarVersion, 28.dp)
                 }
             },
@@ -247,7 +251,7 @@ fun HomeHeroCards(streakDays: Int, mood: VacaMood, litres: Int, onStreak: () -> 
     Row(Modifier.fillMaxWidth().height(176.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             Modifier.weight(1.25f).fillMaxHeight().clip(RoundedCornerShape(32.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF3D86FF), Vaca.Prado, Color(0xFF0F3E9E))))
+                .background(Brush.linearGradient(listOf(Color(0xFFB4A8FF), Vaca.Prado, Color(0xFF5B4BD8))))
                 .semantics { contentDescription = "Tu racha" }
                 .pressable(0.98f, onClick = onStreak),
         ) {

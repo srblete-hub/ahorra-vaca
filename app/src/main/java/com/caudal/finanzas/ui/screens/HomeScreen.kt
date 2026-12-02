@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Savings
@@ -263,7 +264,7 @@ fun HomeScreen(
         }
         if (p != null) item {
             val wallet = milkWallet(settings, p.achievements.count { it.unlocked })
-            HomeHeroCards(visits.current, mood, wallet.balance, onStreak = { args.onOpen(Overlay.STREAK) }, onLitres = { args.onOpen(Overlay.MILK) })
+            HomeHeroCards(visits.current, mood, wallet.balance, onStreak = { args.onOpen(Overlay.STREAK) }, onLitres = { args.onOpen(Overlay.PET) })
         }
 
         if (!hasMoney) {
@@ -274,9 +275,17 @@ fun HomeScreen(
                 val bankAccounts = accounts.filter { !it.isSaving() && !it.isDebt() }
                 val change = changeThisMonth(snapshots, wealth.total)
                 com.caudal.finanzas.ui.SpottedCard {
-                    Text("En el banco", fontSize = 18.sp, color = P.muted)
+                    // Como el saldo de Aave: una etiqueta pequeña encima, el número enorme y centrado, y una línea verde debajo.
+                    Row(
+                        Modifier.align(Alignment.CenterHorizontally).clip(androidx.compose.foundation.shape.CircleShape).background(P.chip).padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.AccountBalance, null, Modifier.size(16.dp), tint = com.caudal.finanzas.ui.Vaca.Prado)
+                        Spacer(Modifier.width(8.dp))
+                        Text("En el banco", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = P.ink)
+                    }
                     Spacer(Modifier.height(8.dp))
-                    AnimatedAmount(wealth.available, 48.sp, P.ink)
+                    AnimatedAmount(wealth.available, 56.sp, P.ink, Modifier.align(Alignment.CenterHorizontally))
                     // Dinero de otros que está en tu banco: se ve, pero no cuenta para gastar.
                     p?.data?.othersHeld?.takeIf { it >= 0.01 }?.let { held ->
                         val what = com.caudal.finanzas.domain.OthersMoney.what(allIncomes).firstOrNull()
@@ -284,17 +293,17 @@ fun HomeScreen(
                     }
                     // Lo que te queda hoy, en la píldora de pasto de la marca.
                     p?.let { pl -> com.caudal.finanzas.domain.TodayLeft.of(pl.data, com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer)) }?.let { (_, left) ->
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             if (left >= 0) "Hoy te quedan ${money.format(left)}" else "Hoy te has pasado ${money.format(-left)}",
-                            fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                            color = if (left >= 0) com.caudal.finanzas.ui.Vaca.PradoOscuro else com.caudal.finanzas.ui.Vaca.UbreFuerte,
-                            modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(if (left >= 0) com.caudal.finanzas.ui.Vaca.Pasto else com.caudal.finanzas.ui.Vaca.UbreSuave)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (left >= 0) P.gain else P.loss,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
+                    // Barras de lo gastado cada día (como las de Aave): toca una para ver ese día.
+                    p?.let { pl -> Spacer(Modifier.height(24.dp)); DailySpendBars(pl.data) }
+                    Spacer(Modifier.height(24.dp))
                     StackedBar(bankAccounts.mapIndexed { i, a -> Slice(a.name, a.balance, SeriesColors[i % SeriesColors.size]) }, height = 12.dp)
                     Spacer(Modifier.height(16.dp))
                     // Lo ahorrado e invertido se suma aparte: no es dinero del día a día.

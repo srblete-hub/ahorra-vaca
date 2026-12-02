@@ -105,7 +105,7 @@ fun StreakScreen(settings: Settings, onBack: () -> Unit) {
         item {
             Box(
                 Modifier.fillMaxWidth().height(256.dp).clip(RoundedCornerShape(32.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF3D86FF), Vaca.Prado, Color(0xFF0F3E9E)))),
+                    .background(Brush.linearGradient(listOf(Color(0xFFB4A8FF), Vaca.Prado, Color(0xFF5B4BD8)))),
             ) {
                 VacaCharacter(Modifier.align(Alignment.BottomEnd).offset(x = 24.dp, y = 32.dp).fillMaxHeight(0.95f), mood)
                 Column(Modifier.padding(24.dp)) {
@@ -218,12 +218,12 @@ private fun MilkChip(litres: Int, dark: Boolean = false) {
 // ---------- Leche: dar de comer a la vaca y canjear ----------
 
 @Composable
-fun MilkScreen(settings: Settings, wallet: MilkWallet, onFeed: (Int) -> Unit, onBuy: (ShopItem) -> Unit, onUse: (ShopItem) -> Unit, onBack: () -> Unit, startTab: Int = 0) {
+fun MilkScreen(settings: Settings, wallet: MilkWallet, onFeed: (Int) -> Unit, onBuy: (ShopItem) -> Unit, onUse: (ShopItem) -> Unit, onBack: () -> Unit, startTab: Int = 0, onPet: () -> Unit = {}) {
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
     ScreenList(onBack, "Leche") {
         item {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Vaca.Heno).padding(24.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Vaca.Pasto).padding(24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -242,13 +242,13 @@ fun MilkScreen(settings: Settings, wallet: MilkWallet, onFeed: (Int) -> Unit, on
                 listOf("La vaca", "Canjear").forEachIndexed { i, label ->
                     val on = tab == i
                     Box(
-                        Modifier.weight(1f).clip(CircleShape).background(if (on) Vaca.Tinta else Color.Transparent).pressable(0.97f) { tab = i }.padding(vertical = 12.dp),
+                        Modifier.weight(1f).clip(CircleShape).background(if (on) P.bg else Color.Transparent).pressable(0.97f) { tab = i }.padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else P.ink) }
+                    ) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (on) P.ink else P.muted) }
                 }
             }
         }
-        if (tab == 0) item { PetCard(settings.petHealth, wallet.balance, onFeed) }
+        if (tab == 0) item { PradoEntry(settings.petHealth, onPet) }
         else {
             item { Text("Iconos para tu móvil", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = P.ink) }
             item {
@@ -268,7 +268,23 @@ fun MilkScreen(settings: Settings, wallet: MilkWallet, onFeed: (Int) -> Unit, on
     }
 }
 
-/** La vaca con su salud y los botones para darle leche. */
+/** La entrada al prado: la vaca con su salud y el botón para ir a cuidarla. */
+@Composable
+private fun PradoEntry(health: Int, onPet: () -> Unit) {
+    val state = VacaPet.state(health)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(P.card).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        VacaFullBody(Modifier.width(240.dp), moodFor(state), poseFor(state))
+        Text(state.label, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = P.ink)
+        Text("Salud $health/100", fontSize = 14.sp, color = P.muted)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Entrar al prado", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().clip(CircleShape).background(Vaca.Prado).pressable(0.97f, onClick = onPet).padding(vertical = 14.dp),
+        )
+    }
+}
+
+/** La vaca con su salud y los botones para darle leche (versión sencilla, sin el prado). */
 @Composable
 private fun PetCard(health: Int, balance: Int, onFeed: (Int) -> Unit) {
     val state = VacaPet.state(health)
@@ -317,8 +333,8 @@ private fun PetCard(health: Int, balance: Int, onFeed: (Int) -> Unit) {
 
 @Composable
 private fun FeedButton(label: String, sub: String, enabled: Boolean, modifier: Modifier, primary: Boolean = false, onClick: () -> Unit) {
-    val bg = when { !enabled -> P.chip; primary -> Vaca.Tinta; else -> Vaca.Heno }
-    val fg = when { !enabled -> P.muted; primary -> Color.White; else -> Vaca.Tinta }
+    val bg = when { !enabled -> P.chip; primary -> Vaca.Prado; else -> Vaca.Pasto }
+    val fg = when { !enabled -> P.muted; primary -> Color.White; else -> Vaca.PradoOscuro }
     Column(
         modifier.clip(RoundedCornerShape(24.dp)).background(bg).pressable(0.96f, enabled = enabled, onClick = onClick).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

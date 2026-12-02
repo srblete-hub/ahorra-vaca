@@ -43,6 +43,8 @@ class VacaLifeTest {
         assertEquals(0, h2)
         assertEquals(PetState.FAINTED, VacaPet.state(h2))
         assertEquals(20, VacaPet.litresToFull(0))
+        assertEquals(6, VacaPet.litresToRevive(0)) // 6 l → 30 de salud: se levanta
+        assertEquals(0, VacaPet.litresToRevive(45))
         assertEquals(25, VacaPet.feed(0, 5))
         assertEquals(100, VacaPet.feed(90, 5))
     }

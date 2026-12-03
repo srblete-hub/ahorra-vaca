@@ -24,17 +24,18 @@ import androidx.compose.ui.unit.dp
 
 /** Colores de la marca "Ahorra, vaca" que no dependen del tema. */
 object Vaca {
-    // Estilo tipo Aave: blanco limpio, lavanda como color principal, verde para lo que entra y casi nada más.
-    val Leche = Color(0xFFF7F7F8)
-    val Tinta = Color(0xFF0E0E10)
-    /** Lavanda fuerte: botones, tarjeta de la racha, barra seleccionada. */
-    val Prado = Color(0xFF7B6CF6)
-    val PradoOscuro = Color(0xFF4B3DC4)
-    /** Lavanda muy clara: fondos de iconos, barras sin seleccionar, píldoras. */
-    val Pasto = Color(0xFFECE8FF)
+    // Estilo tipo Origin: casi negro, azul para los datos, verde para lo que entra.
+    val Leche = Color(0xFFF4F4F5)
+    val Tinta = Color(0xFF0A0A0B)
+    /** Azul de los datos: barra elegida, anillos, enlaces, tarjeta de la racha. */
+    val Prado = Color(0xFF4F8CFF)
+    /** Azul claro para texto sobre [Pasto]. */
+    val PradoOscuro = Color(0xFFA9C8FF)
+    /** Azul muy oscuro: fondos de iconos, barras sin elegir, píldoras. */
+    val Pasto = Color(0xFF172540)
     val Ubre = Color(0xFFFF8FA3)
-    val UbreFuerte = Color(0xFFE5486A)
-    val UbreSuave = Color(0xFFFFE3E9)
+    val UbreFuerte = Color(0xFFF87171)
+    val UbreSuave = Color(0xFF3A1A20)
     /** Dorado suave de la leche. */
     val Heno = Color(0xFFF5C542)
     val Mancha = Color(0xFF1F1F22)

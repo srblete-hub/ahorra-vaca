@@ -643,7 +643,7 @@ private fun BottomBar(tab: Tab, settings: com.caudal.finanzas.data.Settings, onT
     val p = P
     val dark = P.isDark
     // Barra blanca flotante con la pestaña activa en un círculo negro (en oscuro, gris con lima).
-    val barColor = if (dark) Color(0xFF17151F) else Color.White
+    val barColor = if (dark) Color(0xFF151517) else Color.White
     val shape = RoundedCornerShape(32.dp)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val index = Tab.entries.indexOf(tab)
@@ -689,7 +689,7 @@ private fun BarItem(tab: Tab, selected: Boolean, settings: com.caudal.finanzas.d
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.92f else 1f, androidx.compose.animation.core.tween(120), label = "pulsar")
     val dark = P.isDark
     val idle = if (dark) Vaca.Leche.copy(alpha = 0.6f) else Color(0xFF8E8E93)
-    val tint by androidx.compose.animation.animateColorAsState(if (selected) (if (dark) Color(0xFFA99CFF) else Vaca.Prado) else idle, androidx.compose.animation.core.tween(180), label = "icono")
+    val tint by androidx.compose.animation.animateColorAsState(if (selected) (if (dark) Color.White else Vaca.Prado) else idle, androidx.compose.animation.core.tween(180), label = "icono")
     Column(
         modifier.fillMaxHeight()
             .selectable(selected = selected, interactionSource = source, indication = null, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)

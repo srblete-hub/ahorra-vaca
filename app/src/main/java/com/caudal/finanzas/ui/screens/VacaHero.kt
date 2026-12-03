@@ -9,9 +9,12 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -219,7 +222,7 @@ private fun DrawScope.drawVaca(mood: VacaMood, eyeOpen: Float, milk: Boolean) {
 @Composable
 fun HomeTopBar(actions: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("ahorra, vaca", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = SerifDisplay, letterSpacing = (-0.5).sp, color = P.ink, maxLines = 1)
+        Text("ahorra, vaca", Modifier.weight(1f), fontSize = 26.sp, fontFamily = SerifDisplay, letterSpacing = (-0.3).sp, color = Color.White, maxLines = 1)
         actions()
     }
 }
@@ -227,14 +230,19 @@ fun HomeTopBar(actions: @Composable () -> Unit) {
 /** "Buenos días, (avatar) Pablo · ¿Seguimos con la racha?" en grande. */
 @Composable
 fun HomeGreeting(greeting: String, name: String, avatarVersion: Long, line: String) {
+    // Como los titulares de Origin: serif, con el nombre en cursiva.
     val text = buildAnnotatedString {
         append("$greeting, ")
-        if (name.isNotBlank()) { appendInlineContent("avatar", "[avatar]"); append(" $name ·\n") } else append("\n")
+        if (name.isNotBlank()) {
+            appendInlineContent("avatar", "[avatar]"); append(" ")
+            withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(name) }
+            append(" ·\n")
+        } else append("\n")
         append(line)
     }
     Text(
         text,
-        fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, fontFamily = SerifDisplay, letterSpacing = (-0.8).sp, color = P.ink,
+        fontSize = 36.sp, lineHeight = 40.sp, fontFamily = SerifDisplay, letterSpacing = (-0.4).sp, color = Color.White,
         inlineContent = mapOf(
             "avatar" to InlineTextContent(Placeholder(1.05.em, 1.05.em, PlaceholderVerticalAlign.TextCenter)) {
                 Box(Modifier.fillMaxWidth().fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Vaca.Pasto), contentAlignment = Alignment.Center) {
@@ -245,13 +253,63 @@ fun HomeGreeting(greeting: String, name: String, avatarVersion: Long, line: Stri
     )
 }
 
+/** El cielo de Inicio (como el de Origin): azul con nubes suaves que se funde con el fondo oscuro. */
+@Composable
+fun SkyBackdrop(modifier: Modifier = Modifier) {
+    val bg = P.bg
+    val reduce = Motion.reduced()
+    val t = rememberInfiniteTransition(label = "nubes")
+    val drift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "deriva")
+    val d = if (reduce) 0f else drift
+    Canvas(modifier) {
+        drawRect(Brush.verticalGradient(0f to Color(0xFF2F6FD0), 0.45f to Color(0xFF6FA8E8), 0.75f to Color(0xFF3A5E93), 1f to bg))
+        // Nubes: óvalos blancos muy suaves que se mueven despacio.
+        listOf(Triple(0.1f, 0.18f, 0.7f), Triple(0.55f, 0.32f, 0.9f), Triple(0.2f, 0.5f, 0.8f), Triple(0.75f, 0.12f, 0.6f)).forEachIndexed { i, (x, y, s) ->
+            val w = size.width * 0.7f * s
+            val cx = ((x + d * (0.3f + i * 0.08f)) % 1.3f - 0.15f) * size.width
+            val cy = size.height * y
+            drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), center = Offset(cx, cy), radius = w / 2), Offset(cx - w / 2, cy - w * 0.18f), Size(w, w * 0.36f))
+            drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), center = Offset(cx + w * 0.15f, cy - w * 0.08f), radius = w / 3), Offset(cx - w * 0.1f, cy - w * 0.25f), Size(w * 0.55f, w * 0.3f))
+        }
+    }
+}
+
+/** Tarjeta de cristal sobre el cielo, con el plan: "Hemos encontrado N acciones que podrían ahorrarte X €" (como Origin). */
+@Composable
+fun PlanGlassCard(actions: Int, yearly: String, nextTitle: String?, nextDetail: String?, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.14f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(24.dp)).pressable(0.98f, onClick = onClick).padding(20.dp),
+    ) {
+        val head = buildAnnotatedString {
+            if (actions == 0) append("Todo en orden: ") else append("Hemos encontrado ")
+            withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) {
+                append(if (actions == 0) "nada que mejorar" else "$actions ${if (actions == 1) "acción" else "acciones"}")
+            }
+            if (actions > 0) { append(" que podrían ahorrarte "); withStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(yearly) }; append(" al año") }
+        }
+        Text(head, fontSize = 26.sp, lineHeight = 30.sp, fontFamily = SerifDisplay, color = Color.White)
+        if (nextTitle != null) {
+            Spacer(Modifier.height(16.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f)).border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp)).padding(16.dp)) {
+                Text("TU PRÓXIMA ACCIÓN", style = com.caudal.finanzas.ui.OverlineStyle, color = Color.White.copy(alpha = 0.7f))
+                Spacer(Modifier.height(6.dp))
+                Text(nextTitle, fontSize = 20.sp, fontFamily = SerifDisplay, color = Color.White)
+                nextDetail?.let { Text(it, fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Ver tu plan  →", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+    }
+}
+
 /** Las dos tarjetas de arriba: tu racha (la vaca pone cara según cómo vas) y los litros de leche de tus retos. */
 @Composable
 fun HomeHeroCards(streakDays: Int, mood: VacaMood, litres: Int, onStreak: () -> Unit, onLitres: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(176.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             Modifier.weight(1.25f).fillMaxHeight().clip(RoundedCornerShape(32.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFB4A8FF), Vaca.Prado, Color(0xFF5B4BD8))))
+                .background(Brush.linearGradient(listOf(Color(0xFF9CC8F5), Vaca.Prado, Color(0xFF1F4FB8))))
                 .semantics { contentDescription = "Tu racha" }
                 .pressable(0.98f, onClick = onStreak),
         ) {

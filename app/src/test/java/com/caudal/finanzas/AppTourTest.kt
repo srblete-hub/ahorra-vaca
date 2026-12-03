@@ -130,7 +130,8 @@ class AppTourTest {
 
     private fun typePin(pin: String) = pin.forEach { compose.onNodeWithText(it.toString()).performClick() }
     private fun tab(label: String) { closeCelebration(); compose.onNodeWithContentDescription(label).performClick(); compose.waitForIdle() }
-    private fun exists(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    // Sin distinguir mayúsculas: las etiquetas pequeñas van en mayúsculas (estilo Origin).
+    private fun exists(text: String) = compose.onAllNodesWithText(text, substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
     private fun back() { compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
 
     /** Cierra la celebración de logros si está abierta (y la fotografía la primera vez). */
@@ -158,7 +159,7 @@ class AppTourTest {
     private fun scrollTo(text: String) {
         // La lista vertical de la pantalla (no los carruseles horizontales que haya dentro).
         compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
-            .onFirst().performScrollToNode(hasText(text, substring = true))
+            .onFirst().performScrollToNode(hasText(text, substring = true, ignoreCase = true))
         compose.waitForIdle()
     }
 
@@ -255,8 +256,8 @@ class AppTourTest {
         back()
         compose.waitUntil(5_000) { exists("En el banco") }
         // Tu plan (acciones con euros) y Tu futuro.
-        scrollTo("Tu plan")
-        compose.onNodeWithText("Tu plan").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        scrollTo("Ver tu plan")
+        compose.onNodeWithText("Ver tu plan", substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5_000) { exists("Salud financiera") }
         shot("05p_plan")
         scrollTo("Tu futuro")
@@ -338,7 +339,8 @@ class AppTourTest {
         compose.onNodeWithText("¿Me lo compro?").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5_000) { exists("¿Cuánto cuesta?") }
         compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("180")
-        compose.waitUntil(5_000) { exists("Comprarlo ahora") }
+        compose.waitForIdle()
+        scrollTo("Comprarlo ahora")
         shot("27_me_lo_compro")
         back()
         homeTop()

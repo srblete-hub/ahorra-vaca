@@ -15,9 +15,13 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 
 ## Diseño (UI/UX)
 - **Regla de los 8 puntos**: márgenes, espacios, radios y tamaños en múltiplos de 8 (8, 16, 24, 32, 40, 48…); medio paso de 4 solo para detalles pequeños. Iconos de 16/24/32/40/48. Tarjetas con radio 24 y relleno 16–24.
-- Estilo de referencia (pedido por Pablo, como la app Aave): fondo blanco, contenedores gris muy claro, **lavanda** como color principal (`Vaca.Prado` #7B6CF6, `Vaca.Pasto` lavanda clara),
-  verde para lo que entra, letra del sistema (Roboto/SF; Bricolage sigue en el proyecto sin usar), el saldo de "En el banco" enorme y centrado con barras lavanda de gasto por día (`DailySpendBars`),
-  selectores con carril gris y opción en blanco, botones en píldora lavanda, barra de abajo blanca con indicador lavanda. La **estructura y funciones** no cambian con el estilo.
+- Estilo de referencia (pedido por Pablo, **como la app Origin**): oscuro por defecto (`OriginPalette`: casi negro #0A0A0B, tarjetas #151517 con borde fino #26262B),
+  **azul** para los datos (`Vaca.Prado` #4F8CFF; `Vaca.Pasto` azul muy oscuro; `Vaca.PradoOscuro` azul claro para texto sobre Pasto), verde para lo que entra.
+  Letras libres (OFL, en `res/font`): **Instrument Serif** para titulares (`SerifDisplay`, con cursiva para resaltar), **Inter** para el texto (`BrandFamily`),
+  **JetBrains Mono** en mayúsculas espaciadas para etiquetas (`MonoFamily`, `OverlineStyle`, `Overline`, `SectionTitle`).
+  Inicio con **cielo azul con nubes** (`SkyBackdrop`) y **tarjeta de cristal** con el plan ("Hemos encontrado *N acciones*…", `PlanGlassCard`); cápsula de acciones de cristal;
+  pestañas en píldora con contorno (`Segmented`); barra de abajo oscura. Los estilos claros (Lavanda gratis, Prado, Chicle, Limón) se eligen en la tienda de leche.
+  No se copian logo, ilustraciones ni textos de Origin: solo el estilo. La **estructura y funciones** no cambian con el estilo.
 - **Figma**: diseño de referencia en el archivo "Ahorra, vaca — rediseño estilo Aave" (Inicio, Racha, Leche · La vaca, Leche · Canjear y el componente de la vaca con sus caras).
 - **La vaca personaje** (`ui/screens/VacaHero.kt`, dibujada en Canvas, original): blandita con volumen, manchas, cuernos y hocico rosa; caras HAPPY/GRUMPY/NEUTRAL/TIRED/FAINTED; respira y parpadea.
 
@@ -58,7 +62,7 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
   **tu semana en historias** (`WeekStoriesScreen`); **bandeja de avisos** (campana arriba; toda notificación se guarda con `Prefs.addNotice`); **tamaño de letra** (Ajustes);
   **tu cartera hoy** (Inversión); **Aprende** (`Lessons`: 10 lecciones de 1 minuto, acertar da leche); en Tu futuro: **Plan A / Plan B**, gastos e ingresos extra con duración, ver con inflación del 3 % y desglose año a año.
   Lo de Origin que no encaja (EE. UU., de pago o con IA): puntuación de crédito, impuestos, testamentos, su cuenta remunerada, Amazon/Gmail, asesor con IA, pareja (Supabase sin configurar).
-- **Tienda** (`Shop`): iconos del móvil (`activity-alias` `Launcher_*` en el manifiesto; `vm.setAppIcon` activa uno) y estilos (`CaudalTheme(style)`: Lavanda, Prado, Chicle, Limón, Noche).
+- **Tienda** (`Shop`): iconos del móvil (`activity-alias` `Launcher_*` en el manifiesto; `vm.setAppIcon` activa uno) y estilos (`CaudalTheme(style)`: Cielo (oscuro, por defecto), Lavanda, Prado, Chicle, Limón, Noche).
 - **Juntar pagos / sumar**: en Movimientos y en Inicio (misma selección `MoveSelection` y barra `MoveSelectionBar`), mantener pulsado, seleccionar y "Juntar" ("Cine jueves"). El desglose va en `rawText` (`Events.encode/parse`); se ve al abrir el evento y se puede "Separar".
 - **Diccionario de comercios**: `domain/MerchantDictionary.kt` se genera con `python tools/generar_diccionario.py tools/diccionario_comercios_finanzas.json app/src/main/java/com/caudal/finanzas/domain/MerchantDictionary.kt` (filtra genéricas, ambiguas y la lista `REVIEW_DROP`). No editarlo a mano.
 - **Edad financiera**: incluye la comparación con la riqueza neta mediana de España (EFF 2022 del Banco de España: 20.000 € los hogares de menos de 35 años; 142.700 € todos).

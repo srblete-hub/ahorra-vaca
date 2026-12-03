@@ -142,7 +142,7 @@ fun Amount(
 
 @Composable
 fun Overline(text: String, modifier: Modifier = Modifier, color: Color = P.muted) {
-    Text(text, modifier = modifier, style = OverlineStyle, color = color)
+    Text(text.uppercase(java.util.Locale.forLanguageTag("es-ES")), modifier = modifier, style = OverlineStyle, color = color)
 }
 
 @Composable
@@ -152,6 +152,7 @@ fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Mo
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
         }
+        // Título en serif grande, como los de Origin.
         Text(title, style = MaterialTheme.typography.headlineMedium, color = P.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 16.dp))
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = P.muted)
     }
@@ -160,7 +161,8 @@ fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Mo
 @Composable
 fun SectionTitle(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = P.ink)
+        // Como en Origin: etiqueta de sección en letra de máquina, mayúsculas y espaciada.
+        Text(title.uppercase(java.util.Locale.forLanguageTag("es-ES")), Modifier.weight(1f), style = OverlineStyle.copy(fontSize = 12.sp), color = P.muted)
         action?.invoke()
     }
 }
@@ -222,7 +224,8 @@ fun Modifier.appBackground(p: Palette): Modifier = this
 fun HeaderPill(content: @Composable RowScope.() -> Unit) {
     val p = P
     Row(
-        Modifier.clip(CircleShape).background(p.glass).border(1.dp, p.cardBorder, CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
+        // Cápsula de cristal (como Origin): se ve el cielo o el fondo a través.
+        Modifier.clip(CircleShape).background(p.ink.copy(alpha = 0.08f)).border(1.dp, p.ink.copy(alpha = 0.16f), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         content = content,
@@ -329,12 +332,14 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
 @Composable
 fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val p = P
-    Row(modifier.fillMaxWidth().clip(CircleShape).background(p.chip).padding(4.dp)) {
+    // Pestañas en píldora con contorno (como Origin): la elegida, rellena.
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o ->
             val on = o == selected
             Box(
                 Modifier.weight(1f).clip(CircleShape)
-                    .background(if (on) p.card else Color.Transparent)
+                    .background(if (on) p.chip else Color.Transparent)
+                    .border(1.dp, if (on) p.muted.copy(alpha = 0.5f) else p.line, CircleShape)
                     .clickable { onSelect(o) }
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,

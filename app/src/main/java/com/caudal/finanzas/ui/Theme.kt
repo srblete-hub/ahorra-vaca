@@ -92,7 +92,32 @@ val DarkPalette = Palette(
     glow = Color(0xFF0B0A12),
 )
 
-val LocalPalette = staticCompositionLocalOf { LightPalette }
+/**
+ * Estilo tipo Origin (el de por defecto): casi negro, tarjetas gris muy oscuro con borde fino,
+ * azul para los datos, verde para lo que entra y botones en píldora blanca.
+ */
+val OriginPalette = Palette(
+    bg = Color(0xFF0A0A0B),
+    card = Color(0xFF151517),
+    ink = Color(0xFFF4F4F5),
+    muted = Color(0xFF8B8B93),
+    line = Color(0xFF26262B),
+    chip = Color(0xFF1E1E22),
+    brand = Color(0xFFF4F4F5),
+    onBrand = Color(0xFF0A0A0B),
+    accent = Color(0xFF4F8CFF),
+    mint = Color(0xFF151517),
+    mintDeep = Color(0xFF111113),
+    gain = Color(0xFF3CCB7F),
+    loss = Color(0xFFF87171),
+    debt = Color(0xFFFBBF24),
+    isDark = true,
+    cardBorder = Color(0xFF26262B),
+    glass = Color(0xF0151517),
+    glow = Color(0xFF0A0A0B),
+)
+
+val LocalPalette = staticCompositionLocalOf { OriginPalette }
 
 /** Atajo: `P.card`, `P.ink`… dentro de cualquier composable. */
 val P: Palette
@@ -100,8 +125,8 @@ val P: Palette
 
 /** Colores fijos por tipo de patrimonio y por categoría. */
 val SeriesColors = listOf(
-    Color(0xFF7B6CF6), Color(0xFFFF8FA3), Color(0xFFF5C542), Color(0xFF3CC98A),
-    Color(0xFF5AA9FF), Color(0xFFFF9F5A), Color(0xFFB59CFF), Color(0xFF2EC4C4),
+    Color(0xFF4F8CFF), Color(0xFFFF8FA3), Color(0xFFF5C542), Color(0xFF3CCB7F),
+    Color(0xFF8AB4FF), Color(0xFFFF9F5A), Color(0xFFB59CFF), Color(0xFF2EC4C4),
 )
 
 // Compatibilidad con código que usa estos nombres.
@@ -111,19 +136,35 @@ val Loss: Color @Composable get() = P.loss
 /** La letra de la marca: Bricolage Grotesque (variable), la única de toda la app. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun bricolage(w: Int) = Font(R.font.bricolage_variable, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-/** Estilo Aave: la letra del sistema (Roboto en Android, el equivalente a SF del iPhone). Bricolage queda en el proyecto por si se vuelve. */
-val BrandFamily: FontFamily = FontFamily.SansSerif
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun inter(w: Int) = Font(R.font.inter_variable, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun mono(w: Int) = Font(R.font.jetbrains_mono, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+/** Estilo Origin: Inter para el texto (libre, OFL). Bricolage queda en el proyecto por si se vuelve. */
+val BrandFamily: FontFamily = FontFamily(inter(400), inter(500), inter(600), inter(700), inter(800))
+/** Etiquetas pequeñas en mayúsculas, letra de máquina (JetBrains Mono, libre, OFL). */
+val MonoFamily: FontFamily = FontFamily(mono(400), mono(500), mono(600), mono(700))
 @Suppress("unused") val BricolageFamily = FontFamily(bricolage(400), bricolage(500), bricolage(600), bricolage(700), bricolage(800))
 /** Nombre antiguo, por compatibilidad: ya es la letra de la marca. */
 val InterFamily = BrandFamily
 
-/** Una sola letra en toda la app: los titulares también van en Inter. */
-val SerifDisplay = BrandFamily
+/**
+ * Titulares en serif con cursiva para resaltar (Instrument Serif, libre, OFL). Solo tiene un grosor:
+ * se declara para todos para que Android no la "engorde" a la fuerza.
+ */
+val SerifDisplay: FontFamily = FontFamily(
+    listOf(400, 500, 600, 700, 800, 900).flatMap { w ->
+        listOf(
+            Font(R.font.instrument_serif, FontWeight(w), FontStyle.Normal),
+            Font(R.font.instrument_serif_italic, FontWeight(w), FontStyle.Italic),
+        )
+    },
+)
 
 private val AppTypography = Typography().run {
     // Inter sin el espaciado extra de Material (las referencias llevan la letra más junta).
     fun TextStyle.sans() = copy(fontFamily = InterFamily, letterSpacing = (-0.1).sp)
-    fun TextStyle.serif() = copy(fontFamily = BrandFamily, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+    fun TextStyle.serif() = copy(fontFamily = SerifDisplay, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp)
     copy(
         displayLarge = displayLarge.serif(),
         displayMedium = displayMedium.serif(),
@@ -143,8 +184,8 @@ private val AppTypography = Typography().run {
     )
 }
 
-// Etiqueta pequeña encima de un dato: en minúscula normal y sin espaciar (las mayúsculas espaciadas sonaban a plantilla).
-val OverlineStyle = TextStyle(fontFamily = InterFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
+// Etiqueta pequeña encima de un dato, como en Origin: letra de máquina, en mayúsculas y espaciada.
+val OverlineStyle = TextStyle(fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp)
 
 // Estilos que se canjean con leche (ids de `Shop`).
 private val PradoPalette = LightPalette.copy(
@@ -163,14 +204,16 @@ private val LimonPalette = LightPalette.copy(
 
 @Composable
 fun CaudalTheme(style: String = com.caudal.finanzas.domain.Shop.DEFAULT_STYLE, content: @Composable () -> Unit) {
+    // Por defecto, el oscuro tipo Origin. Los claros se eligen en la tienda de leche (en claro con el móvil en claro).
     val dark = isSystemInDarkTheme()
-    val p = when {
-        style == "style_noche" -> DarkPalette
-        dark -> DarkPalette
-        style == "style_prado" -> PradoPalette
-        style == "style_chicle" -> ChiclePalette
-        style == "style_limon" -> LimonPalette
-        else -> LightPalette
+    val p = when (style) {
+        com.caudal.finanzas.domain.Shop.DEFAULT_STYLE -> OriginPalette
+        "style_noche" -> DarkPalette
+        "style_lavanda" -> if (dark) OriginPalette else LightPalette
+        "style_prado" -> if (dark) OriginPalette else PradoPalette
+        "style_chicle" -> if (dark) OriginPalette else ChiclePalette
+        "style_limon" -> if (dark) OriginPalette else LimonPalette
+        else -> OriginPalette
     }
     val scheme = (if (p.isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.brand,

@@ -248,6 +248,8 @@ fun HomeScreen(
     // La selección para sumar es la misma que en Movimientos; al entrar en Inicio se empieza de cero.
     LaunchedEffect(Unit) { MoveSelection.clear() }
     Box(Modifier.fillMaxSize()) {
+    // El cielo de arriba (como Origin): se queda quieto y el contenido pasa por encima.
+    SkyBackdrop(Modifier.fillMaxWidth().height(620.dp))
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = args.contentPadding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { HomeTopBar { args.headerActions() } }
         // Racha de hoy: la cara de la vaca y la frase dependen de cómo vas.
@@ -262,6 +264,12 @@ fun HomeScreen(
         item {
             // Una frase distinta cada día.
             Box(Modifier.padding(top = 8.dp)) { HomeGreeting(greeting, settings.userName, settings.avatarVersion, com.caudal.finanzas.domain.DailyPhrase.of(LocalDate.now())) }
+        }
+        if (p != null && hasMoney) item(key = "plan") {
+            val limits = com.caudal.finanzas.domain.Budgeting.parseLimits(settings.tagLimitsRaw)
+            val plan = remember(p.data, limits) { com.caudal.finanzas.domain.ActionPlanner.of(p.data, limits, money::format) }
+            val open = plan.actions.filter { settings.actionStates[it.id] != "done" && settings.actionStates[it.id] != "dismissed" }
+            PlanGlassCard(open.size, money.format(open.sumOf { it.yearly }), open.firstOrNull()?.title, open.firstOrNull()?.detail) { args.onOpen(Overlay.ACTIONS) }
         }
         if (p != null) item {
             val wallet = milkWallet(settings, p.achievements.count { it.unlocked })
@@ -330,11 +338,6 @@ fun HomeScreen(
             if (toReview.isNotEmpty()) item(key = "review") { ReviewCard(toReview.size) { args.onEdit(Editing.Review) } }
 
             // ---------- Tu plan (como Origin): acciones que te ahorran dinero ----------
-            if (p != null) item(key = "plan") {
-                val limits = com.caudal.finanzas.domain.Budgeting.parseLimits(settings.tagLimitsRaw)
-                val plan = remember(p.data, limits) { com.caudal.finanzas.domain.ActionPlanner.of(p.data, limits, money::format) }
-                PlanCard(plan) { args.onOpen(Overlay.ACTIONS) }
-            }
 
             // ---------- Modo viaje: lo que te queda del presupuesto del viaje ----------
             if (p != null) com.caudal.finanzas.domain.Trips.active(p.data.today)?.let { t ->

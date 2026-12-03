@@ -360,7 +360,9 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         // Lo de otros ("no es mío") no entra en tus números; solo se descuenta de lo que puedes gastar.
         val data = FinanceData(
             today, h.accounts, h.crypto, h.stocks, h.categories,
-            com.caudal.finanzas.domain.OthersMoney.mine(f.expenses), com.caudal.finanzas.domain.OthersMoney.mineIncomes(f.incomes),
+            // Lo oculto (a mano o por una regla) no entra en tus números.
+            com.caudal.finanzas.domain.OthersMoney.mine(f.expenses).filter { it.id !in s.hiddenIds && !com.caudal.finanzas.domain.SpendRules.hides(it) },
+            com.caudal.finanzas.domain.OthersMoney.mineIncomes(f.incomes),
             f.sources, f.bills, h.snapshots, f.splits, s.planReserve, com.caudal.finanzas.domain.OthersMoney.held(f.expenses, f.incomes),
         )
         val spentToday = data.spending.filter { it.epochDay == today.toEpochDay() && !com.caudal.finanzas.domain.Budgeting.isBillPayment(it, f.bills) }.sumOf { it.amount }
@@ -390,7 +392,11 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         val goalList = com.caudal.finanzas.domain.GoalList.parse(s.goalsRaw)
         val goals = com.caudal.finanzas.domain.GoalList.plan(goalList, data, bankPlan, fmt)
         val goal = goals.firstOrNull()
-        val limits = com.caudal.finanzas.domain.Budgeting.parseLimits(s.tagLimitsRaw)
+        // Con arrastre, el límite de este mes suma lo que sobró el mes pasado (o resta lo que te pasaste).
+        val limits = com.caudal.finanzas.domain.Rollover.apply(
+            data, com.caudal.finanzas.domain.Budgeting.parseLimits(s.tagLimitsRaw),
+            s.rolloverTags.mapNotNull { com.caudal.finanzas.domain.SpendTag.of(it) }.toSet(),
+        )
         val budget = com.caudal.finanzas.domain.Budgeting.plan(data, bankPlan?.saveGoal ?: (income * savingsPct / 100), limits, bankPlan, com.caudal.finanzas.domain.SavingProfile.weights(s.savingStyle, s.lifeGoals))
         val age = if (s.birthYear > 1900) com.caudal.finanzas.domain.FinancialAging.evaluate(today.year - s.birthYear, data, goal) else null
 
@@ -625,6 +631,81 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         _messages.emit("Separado en ${parts.size} pagos")
     }
 
+    // ---------- Herramientas tipo Origin ----------
+
+    fun setHidden(e: Expense, hidden: Boolean) {
+        prefs.setHidden(e.id, hidden)
+        viewModelScope.launch { _messages.emit(if (hidden) "Oculto: ya no cuenta en tus números" else "Vuelve a contar en tus números") }
+    }
+
+    /** Guarda una regla y la aplica también a lo ya apuntado (cambia la categoría de los que encajan). */
+    fun addRule(rule: com.caudal.finanzas.domain.SpendRule) = viewModelScope.launch {
+        val list = com.caudal.finanzas.domain.SpendRules.parse(prefs.settings.value.rulesRaw).filter { it.contains != rule.contains } + rule
+        prefs.setRules(com.caudal.finanzas.domain.SpendRules.encode(list))
+        var n = 0
+        if (rule.tag != null) dao.allExpenses().first().filter { rule.matches(it.note) && it.tag != rule.tag.name }.forEach { e ->
+            val cat = com.caudal.finanzas.domain.Classifier.bucketFor(rule.tag, categories.value) ?: e.categoryId
+            dao.upsertExpense(e.copy(tag = rule.tag.name, categoryId = cat)); n++
+        }
+        _messages.emit("Regla guardada" + if (n > 0) ": $n ${if (n == 1) "movimiento cambiado" else "movimientos cambiados"}" else "")
+    }
+
+    fun removeRule(rule: com.caudal.finanzas.domain.SpendRule) =
+        prefs.setRules(com.caudal.finanzas.domain.SpendRules.encode(com.caudal.finanzas.domain.SpendRules.parse(prefs.settings.value.rulesRaw).filter { it != rule }))
+
+    /** La cola de "por revisar" empieza ahora (lo anterior se da por revisado). */
+    fun startReviewIfNeeded() { if (prefs.settings.value.reviewedAt == 0L) prefs.setReviewedAt(System.currentTimeMillis()) }
+    fun markAllReviewed() = prefs.setReviewedAt(System.currentTimeMillis())
+
+    /** Cambia la categoría de varios gastos a la vez. */
+    fun bulkTag(ids: List<Long>, tag: com.caudal.finanzas.domain.SpendTag) = viewModelScope.launch {
+        val cat = com.caudal.finanzas.domain.Classifier.bucketFor(tag, categories.value)
+        ids.forEach { id -> dao.expense(id)?.let { e -> dao.upsertExpense(e.copy(tag = tag.name, categoryId = cat ?: e.categoryId)) } }
+        _messages.emit("${ids.size} ${if (ids.size == 1) "movimiento" else "movimientos"} a ${tag.label}")
+    }
+
+    fun bulkHide(ids: List<Long>) { ids.forEach { prefs.setHidden(it, true) }; viewModelScope.launch { _messages.emit("${ids.size} ocultos de tus números") } }
+
+    private var lastDeleted: List<Expense> = emptyList()
+    /** Borra varios gastos; se pueden recuperar con [undoBulkDelete] justo después. */
+    fun bulkDelete(ids: List<Long>) = viewModelScope.launch {
+        val list = ids.mapNotNull { dao.expense(it) }
+        list.forEach { dao.removeExpense(it) }
+        lastDeleted = list
+        _undo.emit("${list.size} ${if (list.size == 1) "movimiento borrado" else "movimientos borrados"}")
+    }
+    fun undoBulkDelete() = viewModelScope.launch {
+        lastDeleted.forEach { dao.saveExpense(it) }
+        _messages.emit("Recuperado"); lastDeleted = emptyList()
+    }
+    private val _undo = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** Mensajes con botón "Deshacer". */
+    val undo: kotlinx.coroutines.flow.SharedFlow<String> = _undo
+
+    /** Divide un gasto en varias categorías (cada parte, un gasto). */
+    fun splitByTag(e: Expense, parts: List<Pair<com.caudal.finanzas.domain.SpendTag, Double>>) = viewModelScope.launch {
+        if (parts.size < 2) return@launch
+        dao.removeExpense(e)
+        parts.forEach { (tag, amount) ->
+            val cat = com.caudal.finanzas.domain.Classifier.bucketFor(tag, categories.value) ?: e.categoryId
+            dao.saveExpense(e.copy(id = 0, amount = amount, tag = tag.name, categoryId = cat, rawText = ""))
+        }
+        _messages.emit("Dividido en ${parts.size} categorías")
+    }
+
+    fun setRollover(tag: com.caudal.finanzas.domain.SpendTag, on: Boolean) = prefs.setRollover(tag.name, on)
+    fun setLargeAlert(v: Double) = prefs.setLargeAlert(v)
+    fun setHiddenAccount(id: Long, hidden: Boolean) = prefs.setHiddenAccount(id, hidden)
+    fun setActionState(id: String, state: String?) = prefs.setActionState(id, state)
+    fun setForecastB(events: List<com.caudal.finanzas.domain.LifeEvent>) = prefs.setForecastB(com.caudal.finanzas.domain.LifeEvent.encodeAll(events))
+    fun setFontScale(v: Float) = prefs.setFontScale(v)
+    fun clearNotices() = prefs.clearNotices()
+    fun completeLesson(l: com.caudal.finanzas.domain.Lesson) {
+        if (l.id in prefs.settings.value.lessonsDone) return
+        prefs.addLesson(l.id)
+        viewModelScope.launch { _messages.emit("¡Correcto! La vaca te da ${l.litres} ${if (l.litres == 1) "litro" else "litros"} de leche") }
+    }
+
     /** Lo que pasaste a Revolut: dices en qué se gastó y queda con su tipo ("Revolut · Ocio"). */
     fun assignRevolut(e: Expense, tag: com.caudal.finanzas.domain.SpendTag) = viewModelScope.launch {
         val cat = com.caudal.finanzas.domain.Classifier.bucketFor(tag, categories.value) ?: e.categoryId
@@ -701,6 +782,19 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setStyle(id: String) = prefs.setStyle(id)
+
+    // ---------- Plan de acción y Tu futuro ----------
+
+    /** Pone de una vez los límites sugeridos (los de categorías que ya tenías se sustituyen). */
+    fun applySuggestedLimits(list: List<com.caudal.finanzas.domain.SuggestedLimit>) {
+        val current = com.caudal.finanzas.domain.Budgeting.parseLimits(prefs.settings.value.tagLimitsRaw)
+        val next = current + list.associate { it.tag to com.caudal.finanzas.domain.TagLimit(it.suggested, weekly = false) }
+        prefs.setTagLimits(com.caudal.finanzas.domain.Budgeting.formatLimits(next))
+        viewModelScope.launch { _messages.emit("Listo: ${list.size} límites puestos con tus últimos 6 meses") }
+    }
+
+    fun setForecast(events: List<com.caudal.finanzas.domain.LifeEvent>, target: Double) =
+        prefs.setForecast(com.caudal.finanzas.domain.LifeEvent.encodeAll(events), target)
 
     /** Cambia el icono de la app en la pantalla del móvil: activa su alias del manifiesto y apaga los demás. */
     fun setAppIcon(id: String) {

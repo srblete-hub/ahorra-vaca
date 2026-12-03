@@ -59,6 +59,7 @@ import com.caudal.finanzas.data.Expense
 import com.caudal.finanzas.data.Settings
 import com.caudal.finanzas.domain.Achievements
 import com.caudal.finanzas.domain.isSaving
+import com.caudal.finanzas.domain.isAsset
 import com.caudal.finanzas.domain.isDebt
 import com.caudal.finanzas.domain.signedBalance
 import com.caudal.finanzas.ui.BankPlanCard
@@ -209,7 +210,7 @@ fun HomeScreen(
     var subsOpen by remember { mutableStateOf(false) }
     var searchFor by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { vm.refreshIfStale() }
+    LaunchedEffect(Unit) { vm.refreshIfStale(); vm.startReviewIfNeeded() }
     // La vaca cuenta los días que han pasado (sin entrar o pasándote) y pierde o gana salud.
     LaunchedEffect(planning != null) {
         val pl = planning ?: return@LaunchedEffect
@@ -272,7 +273,7 @@ fun HomeScreen(
         } else {
             // ---------- Patrimonio total ----------
             item {
-                val bankAccounts = accounts.filter { !it.isSaving() && !it.isDebt() }
+                val bankAccounts = accounts.filter { !it.isSaving() && !it.isDebt() && !it.isAsset() }
                 val change = changeThisMonth(snapshots, wealth.total)
                 com.caudal.finanzas.ui.SpottedCard {
                     // Como el saldo de Aave: una etiqueta pequeña encima, el número enorme y centrado, y una línea verde debajo.
@@ -322,6 +323,17 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+
+            // ---------- Movimientos nuevos por revisar ----------
+            val toReview = com.caudal.finanzas.domain.ReviewQueue.pending(allExpensesList, settings.reviewedAt)
+            if (toReview.isNotEmpty()) item(key = "review") { ReviewCard(toReview.size) { args.onEdit(Editing.Review) } }
+
+            // ---------- Tu plan (como Origin): acciones que te ahorran dinero ----------
+            if (p != null) item(key = "plan") {
+                val limits = com.caudal.finanzas.domain.Budgeting.parseLimits(settings.tagLimitsRaw)
+                val plan = remember(p.data, limits) { com.caudal.finanzas.domain.ActionPlanner.of(p.data, limits, money::format) }
+                PlanCard(plan) { args.onOpen(Overlay.ACTIONS) }
             }
 
             // ---------- Modo viaje: lo que te queda del presupuesto del viaje ----------
@@ -520,7 +532,10 @@ fun HomeScreen(
         }
     }
     // Igual que en Movimientos: abajo, la suma de lo seleccionado, "Juntar" y "Listo".
-    MoveSelectionBar(Modifier.align(Alignment.BottomCenter).padding(bottom = args.contentPadding.calculateBottomPadding()), onMerge = { ids, name -> vm.mergeExpenses(ids, name) })
+    MoveSelectionBar(
+        Modifier.align(Alignment.BottomCenter).padding(bottom = args.contentPadding.calculateBottomPadding()), onMerge = { ids, name -> vm.mergeExpenses(ids, name) },
+        onBulkTag = { ids, t -> vm.bulkTag(ids, t) }, onBulkHide = { vm.bulkHide(it) }, onBulkDelete = { vm.bulkDelete(it) },
+    )
     }
     // Las hojas van fuera de la lista: si la tarjeta queda al borde de la pantalla, la lista no compondría la hoja.
     pulseInfo?.let { key -> p?.let { pl -> PulseInfoSheet(key, com.caudal.finanzas.domain.PulseCalculator.of(pl.data, pl.budget, pl.bankPlan, money::format)) { pulseInfo = null } } }
@@ -661,6 +676,29 @@ private fun RecentMovesCard(
             "Mantén pulsado un movimiento para sumar o juntar varios",
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), fontSize = 12.sp, color = P.muted,
         )
+    }
+}
+
+/** Tu plan en una línea: la nota de salud y lo que podrías ahorrar al año. */
+@Composable
+private fun PlanCard(plan: com.caudal.finanzas.domain.ActionPlan, onClick: () -> Unit) {
+    val money = LocalMoney.current
+    MCard(onClick = onClick, padding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Pasto), contentAlignment = Alignment.Center) {
+                Text("${plan.score}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = com.caudal.finanzas.ui.Vaca.PradoOscuro)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Tu plan", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
+                Text(
+                    if (plan.actions.isEmpty()) "Salud ${plan.score}/100 · todo en orden"
+                    else "${plan.actions.size} ${if (plan.actions.size == 1) "acción" else "acciones"} · hasta ${money.format(plan.yearly)} al año",
+                    fontSize = 14.sp, color = P.muted,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(24.dp), tint = P.muted)
+        }
     }
 }
 

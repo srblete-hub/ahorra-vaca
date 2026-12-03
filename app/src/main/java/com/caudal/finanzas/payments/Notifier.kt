@@ -53,6 +53,7 @@ object Notifier {
             .setAutoCancel(true)
             .build()
         try { NotificationManagerCompat.from(context).notify(alert.key.hashCode(), n) } catch (_: SecurityException) {}
+        Prefs.get(context).addNotice(alert.title, alert.text)
     }
 
     /** Tras un pago con tarjeta: comprueba los límites y avisa una vez al día por cada uno. Si no hay aviso, confirma el pago con lo que te queda hoy. */

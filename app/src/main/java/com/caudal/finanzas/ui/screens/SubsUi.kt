@@ -166,6 +166,16 @@ fun SubscriptionsSheet(
                         Text(line, fontSize = 14.sp, color = if (urgent) Vaca.UbreFuerte else P.muted, fontWeight = if (urgent) FontWeight.Medium else FontWeight.Normal)
                     }
                     if (!c.bill.remind) Icon(Icons.Filled.NotificationsOff, "Sin aviso", Modifier.padding(end = 8.dp).size(16.dp), tint = P.muted)
+                    // Enlace a la página para darse de baja (no da de baja por ti).
+                    com.caudal.finanzas.domain.CancelLinks.url(c.bill.name)?.let { url ->
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        Text(
+                            "Dar de baja", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Prado,
+                            modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                            }.padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
+                    }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(money.format(c.bill.amount), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
                         Text(if (c.bill.yearly) "al año" else "al mes", fontSize = 12.sp, color = P.muted)

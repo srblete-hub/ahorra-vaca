@@ -480,9 +480,16 @@ fun LazyListScope.statsSection(
 
 /** Barra con la suma de los movimientos seleccionados (gastos, ingresos y el neto). */
 @Composable
-fun MoveSelectionBar(modifier: Modifier = Modifier, onMerge: ((List<Long>, String) -> Unit)? = null) {
+fun MoveSelectionBar(
+    modifier: Modifier = Modifier,
+    onMerge: ((List<Long>, String) -> Unit)? = null,
+    onBulkTag: ((List<Long>, com.caudal.finanzas.domain.SpendTag) -> Unit)? = null,
+    onBulkHide: ((List<Long>) -> Unit)? = null,
+    onBulkDelete: ((List<Long>) -> Unit)? = null,
+) {
     val picked = MoveSelection.picked.values.toList()
     if (picked.isEmpty()) return
+    var pickingTag by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val money = LocalMoney.current
     var naming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val expenseIds = picked.filter { it.kind == MoveKind.EXPENSE }.mapNotNull { it.key.removePrefix("e").toLongOrNull() }
@@ -493,10 +500,24 @@ fun MoveSelectionBar(modifier: Modifier = Modifier, onMerge: ((List<Long>, Strin
     val inc = picked.filter { it.kind == MoveKind.INCOME }.sumOf { it.amount }
     val transfers = picked.count { it.kind == MoveKind.TRANSFER }
     val net = inc - out
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF151515)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF151515)).padding(16.dp)) {
+    // Editar en bloque (como en Origin): categoría, ocultar o borrar los gastos elegidos.
+    if (expenseIds.isNotEmpty() && (onBulkTag != null || onBulkHide != null || onBulkDelete != null)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @androidx.compose.runtime.Composable
+            fun act(label: String, onClick: () -> Unit) = Text(
+                label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).pressable(0.96f, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            if (onBulkTag != null) act("Categoría") { pickingTag = !pickingTag }
+            if (onBulkHide != null) act("Ocultar") { onBulkHide(expenseIds); MoveSelection.clear() }
+            if (onBulkDelete != null) act("Borrar") { onBulkDelete(expenseIds); MoveSelection.clear() }
+        }
+        if (pickingTag && onBulkTag != null) Box(Modifier.padding(bottom = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(8.dp)) {
+            TagPicker(null) { t -> onBulkTag(expenseIds, t); pickingTag = false; MoveSelection.clear() }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("${picked.size} ${if (picked.size == 1) "movimiento" else "movimientos"}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
             Text((if (net >= 0) "+" else "−") + money.format(kotlin.math.abs(net)), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (net >= 0) Color(0xFF4ADE80) else Color.White)
@@ -522,6 +543,7 @@ fun MoveSelectionBar(modifier: Modifier = Modifier, onMerge: ((List<Long>, Strin
             Modifier.clip(CircleShape).background(Color.White).pressable(0.96f) { MoveSelection.clear() }.padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) { Text("Listo", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF151515)) }
+    }
     }
 }
 

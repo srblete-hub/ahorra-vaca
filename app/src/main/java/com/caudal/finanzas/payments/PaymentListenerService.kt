@@ -165,6 +165,11 @@ object PaymentRecorder {
             rawText = payment.raw.take(300),
         )
         dao.saveExpense(expense)
+        // Aviso de gasto grande (umbral que eliges en Ajustes).
+        if (settings.largeAlert > 0 && payment.amount >= settings.largeAlert) {
+            val fmt = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.forLanguageTag("es-ES")).apply { currency = java.util.Currency.getInstance(settings.currency) }
+            Notifier.show(context, com.caudal.finanzas.domain.LimitAlert("large-$now", "Gasto grande: ${fmt.format(payment.amount)}", "${com.caudal.finanzas.domain.Merchants.clean(note)} · apuntado en ${tag.label}. Si no lo reconoces, revísalo.", true))
+        }
         Notifier.checkAfterPayment(context, lastNote = com.caudal.finanzas.domain.Merchants.clean(note), lastAmount = payment.amount, lastTag = tag)
         return expense
     }

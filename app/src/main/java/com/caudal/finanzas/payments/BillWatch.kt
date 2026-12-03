@@ -50,6 +50,11 @@ object BillWatch {
             val night = com.caudal.finanzas.domain.NightSummary.of(d, BackgroundData.perDay(context, d)) { fmt.format(it) }
             if (night.key !in done) reminders += night
         }
+        // Resumen de la semana: el domingo a partir de las 19:00.
+        if (today.dayOfWeek == java.time.DayOfWeek.SUNDAY && now.hour >= 19) {
+            val week = com.caudal.finanzas.domain.WeekRecaps.reminder(d) { fmt.format(it) }
+            if (week.key !in done) reminders += week
+        }
         store.edit().putStringSet(DONE, saved + reminders.map { "${it.key}|${today.toEpochDay()}" }).apply()
         if (reminders.isEmpty()) return
 
@@ -67,12 +72,13 @@ object BillWatch {
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         reminders.forEach { r ->
-            val n = NotificationCompat.Builder(context, if (r.key.startsWith("night-")) NIGHT_CHANNEL else CHANNEL)
+            val n = NotificationCompat.Builder(context, if (r.key.startsWith("night-") || r.key.startsWith("week-")) NIGHT_CHANNEL else CHANNEL)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
                 .setContentTitle(r.title).setContentText(r.text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(r.text))
                 .setContentIntent(open).setAutoCancel(true).build()
             try { NotificationManagerCompat.from(context).notify(r.key.hashCode(), n) } catch (_: SecurityException) {}
+            Prefs.get(context).addNotice(r.title, r.text)
         }
     }
 }

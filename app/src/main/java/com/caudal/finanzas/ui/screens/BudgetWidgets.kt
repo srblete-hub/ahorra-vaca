@@ -179,7 +179,8 @@ fun BudgetWheelCard(b: SpendingBudget, onProfile: (() -> Unit)? = null, onEditTa
 }
 
 @Composable
-fun TagLimitSheet(tag: SpendTag, current: TagLimit?, currency: String, onSave: (TagLimit) -> Unit, onAuto: () -> Unit, onDismiss: () -> Unit) {
+fun TagLimitSheet(tag: SpendTag, current: TagLimit?, currency: String, onSave: (TagLimit) -> Unit, onAuto: () -> Unit, onDismiss: () -> Unit, rollover: Boolean = false, onRollover: ((Boolean) -> Unit)? = null) {
+    var carry by remember { mutableStateOf(rollover) }
     var amount by remember { mutableStateOf(current?.amount?.editable() ?: "") }
     var weekly by remember { mutableStateOf(current?.weekly ?: true) }
     val value = amount.toAmount()
@@ -193,6 +194,9 @@ fun TagLimitSheet(tag: SpendTag, current: TagLimit?, currency: String, onSave: (
                 fontSize = 14.sp, color = P.gain,
             )
         }
+        if (onRollover != null) com.caudal.finanzas.ui.SwitchRow(
+            "Arrastrar al mes siguiente", "Lo que sobre se suma al límite del mes que viene (y si te pasas, se resta). Solo con límite al mes.", carry,
+        ) { carry = it; onRollover(it) }
         if (current != null) Text(
             "Volver a automático", fontSize = 16.sp, color = P.gain,
             modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onAuto).padding(8.dp),

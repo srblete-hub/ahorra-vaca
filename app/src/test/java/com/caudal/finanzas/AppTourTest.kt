@@ -182,7 +182,13 @@ class AppTourTest {
         compose.onNodeWithText("Saltar todo").performClick()
         compose.waitUntil(5_000) { exists("¿Cuánto tienes ahora mismo?") }
         shot("04z_inicio_sin_datos")
-        compose.onNodeWithText("Hacerlo paso a paso").performClick()
+        // Al saltar el asistente se abre "Tu forma de ahorrar": se cierra para pulsar lo de debajo.
+        if (exists("Tu forma de ahorrar")) {
+            compose.onAllNodesWithContentDescription("Cerrar").onFirst().performClick()
+            compose.waitUntil(5_000) { !exists("Tu forma de ahorrar") }
+        }
+        // Sin datos, el botón queda bajo la barra de abajo: se desplaza hasta él, como haría una persona.
+        compose.onNodeWithText("Hacerlo paso a paso").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5_000) { exists("Tu dinero en el banco") }
         val bbvaBefore = 3240.55
         seed()
@@ -248,6 +254,22 @@ class AppTourTest {
         shot("05b_racha")
         back()
         compose.waitUntil(5_000) { exists("En el banco") }
+        // Tu plan (acciones con euros) y Tu futuro.
+        scrollTo("Tu plan")
+        compose.onNodeWithText("Tu plan").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { exists("Salud financiera") }
+        shot("05p_plan")
+        scrollTo("Tu futuro")
+        shot("05p2_plan_meses")
+        compose.onNodeWithText("Tu futuro").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { exists("Tus hitos") }
+        shot("05p3_futuro")
+        back()
+        compose.waitUntil(5_000) { exists("Salud financiera") }
+        back()
+        compose.waitUntil(5_000) { exists("En el banco") }
+        compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+            .onFirst().performScrollToNode(androidx.compose.ui.test.hasContentDescription("Tu leche"))
         compose.onNodeWithContentDescription("Tu leche").performClick()
         compose.waitUntil(5_000) { exists("Gana más leche") }
         shot("05c_prado")
@@ -451,6 +473,9 @@ class AppTourTest {
         compose.waitUntil(5_000) { exists("¿Qué pasaría si…?") }
         shot("24_simulador")
         scrollTo("Compartir vivienda"); shot("24b_simulador_opciones")
+        // Atrás desde el simulador vuelve al análisis; otra vez, a la pantalla de antes.
+        back()
+        compose.waitUntil(5_000) { !exists("¿Qué pasaría si…?") }
         back()
         compose.waitUntil(5_000) { exists("Ha entrado") }
 

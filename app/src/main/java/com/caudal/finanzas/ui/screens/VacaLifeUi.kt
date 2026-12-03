@@ -70,7 +70,7 @@ import java.time.YearMonth
 fun milkWallet(settings: Settings, achievementsUnlocked: Int): MilkWallet {
     val challengeLitres = settings.challengesDone.split(';').mapNotNull { Challenges.byId(it.substringBefore('|'))?.litres }.sum()
     val record = Visits.of(Visits.parse(settings.visitsRaw), LocalDate.now().toEpochDay()).record
-    return Milk.wallet(challengeLitres, achievementsUnlocked, record, settings.milkSpent)
+    return Milk.wallet(challengeLitres, achievementsUnlocked, record, settings.milkSpent, com.caudal.finanzas.domain.Lessons.litres(settings.lessonsDone))
 }
 
 @Composable

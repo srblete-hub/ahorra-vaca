@@ -475,7 +475,10 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
             }
         }
     }
-    MoveSelectionBar(Modifier.align(Alignment.BottomCenter).padding(bottom = args.contentPadding.calculateBottomPadding()), onMerge = { ids, name -> vm.mergeExpenses(ids, name) })
+    MoveSelectionBar(
+        Modifier.align(Alignment.BottomCenter).padding(bottom = args.contentPadding.calculateBottomPadding()), onMerge = { ids, name -> vm.mergeExpenses(ids, name) },
+        onBulkTag = { ids, t -> vm.bulkTag(ids, t) }, onBulkHide = { vm.bulkHide(it) }, onBulkDelete = { vm.bulkDelete(it) },
+    )
     }
 }
 

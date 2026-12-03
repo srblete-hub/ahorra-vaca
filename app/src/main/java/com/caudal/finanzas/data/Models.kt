@@ -15,6 +15,10 @@ enum class AccountType(val label: String, val inBank: Boolean) {
     OTHER("Otro sitio", false),
     /** Lo que debes (préstamo, tarjeta de crédito…): el saldo es lo pendiente y resta del patrimonio. */
     DEBT("Préstamo o deuda", false),
+    /** Bienes: valen dinero y cuentan en el patrimonio, pero no se gastan. */
+    PROPERTY("Vivienda (lo que vale)", false),
+    VEHICLE("Coche o moto (lo que vale)", false),
+    VALUABLES("Otros bienes (oro, arte, relojes…)", false),
 }
 
 /**

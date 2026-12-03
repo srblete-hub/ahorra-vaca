@@ -192,9 +192,9 @@ data class BankPlan(
 object BankPlanning {
     /** Cuenta principal por defecto: la de los pagos con tarjeta, o la cuenta bancaria con más saldo. */
     fun defaultMain(accounts: List<com.caudal.finanzas.data.Account>, cardAccountId: Long): com.caudal.finanzas.data.Account? =
-        accounts.firstOrNull { it.id == cardAccountId && !it.isSaving() && !it.isDebt() }
+        accounts.firstOrNull { it.id == cardAccountId && !it.isSaving() && !it.isDebt() && !it.isAsset() }
             ?: accounts.filter { it.type == com.caudal.finanzas.data.AccountType.BANK && !it.isSaving() }.maxByOrNull { it.balance }
-            ?: accounts.filter { !it.isSaving() && !it.isDebt() }.maxByOrNull { it.balance }
+            ?: accounts.filter { !it.isSaving() && !it.isDebt() && !it.isAsset() }.maxByOrNull { it.balance }
 
     /** Destino por defecto: la cuenta de ahorro que más interés da. */
     fun defaultTarget(accounts: List<com.caudal.finanzas.data.Account>): com.caudal.finanzas.data.Account? =

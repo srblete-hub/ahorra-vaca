@@ -35,6 +35,11 @@ class MainActivity : FragmentActivity() {
         setContent {
             val settings by appVm.settings.collectAsStateWithLifecycle()
             // El estilo que hayas canjeado con leche en la tienda.
+            // Tamaño de letra elegido en Ajustes (encima del del sistema).
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * settings.fontScale),
+            ) {
             CaudalTheme(settings.style) {
                 val hasAccount by appVm.hasAccount.collectAsStateWithLifecycle()
                 val unlocked by appVm.unlocked.collectAsStateWithLifecycle()
@@ -51,6 +56,7 @@ class MainActivity : FragmentActivity() {
                         else -> MainScreen(appVm, this)
                     }
                 }
+            }
             }
         }
     }

@@ -287,7 +287,8 @@ object Classifier {
 }
 
 /** Tipo de un gasto: el elegido, o el que se deduce de su descripción. */
-fun Expense.spendTag(): SpendTag = SpendTag.of(tag) ?: Classifier.guess(note) ?: SpendTag.OTHER
+/** Tus reglas mandan; luego la categoría que elegiste y, si no, la que se deduce de la descripción. */
+fun Expense.spendTag(): SpendTag = SpendRules.match(note)?.tag ?: SpendTag.of(tag) ?: Classifier.guess(note) ?: SpendTag.OTHER
 
 /** Un gasto leído de una frase: "18 € en una cena con amigos". [daysAgo] = 1 si dice "ayer". */
 data class ParsedExpense(val amount: Double, val note: String, val tag: SpendTag, val daysAgo: Int = 0) {

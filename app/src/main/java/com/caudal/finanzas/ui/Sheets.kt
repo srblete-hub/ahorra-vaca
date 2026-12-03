@@ -37,6 +37,9 @@ import com.caudal.finanzas.domain.isSaving
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.House
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Search
@@ -119,6 +122,14 @@ sealed interface Editing {
     /** Desglose de los movimientos de un tipo de gasto en el mes elegido. */
     data class TagDetail(val tag: SpendTag) : Editing
     data class TagLimitForm(val tag: SpendTag) : Editing
+    /** Dividir un gasto en varias categorías. */
+    data class SplitTags(val expense: Expense) : Editing
+    /** Crear una regla "Siempre que ponga…". */
+    data class RuleForm(val text: String, val tag: SpendTag?) : Editing
+    /** Ver y quitar tus reglas. */
+    data object Rules : Editing
+    /** Cola de movimientos nuevos por revisar. */
+    data object Review : Editing
     /** Me deben / debo; [total] es el gasto del que sale (para proponer la mitad). */
     data class DebtForm(val debt: com.caudal.finanzas.domain.Debt, val total: Double? = null) : Editing
     data class TricountForm(val person: String) : Editing
@@ -375,6 +386,9 @@ fun AccountType.icon(): ImageVector = when (this) {
     AccountType.FUND -> Icons.Filled.Spa
     AccountType.OTHER -> Icons.Filled.AccountBalanceWallet
     AccountType.DEBT -> Icons.Filled.CreditCard
+    AccountType.PROPERTY -> Icons.Filled.House
+    AccountType.VEHICLE -> Icons.Filled.DirectionsCar
+    AccountType.VALUABLES -> Icons.Filled.Diamond
 }
 
 fun categoryColor(categories: List<Category>, id: Long): Color =
@@ -476,8 +490,13 @@ fun ExpenseSheet(
     onIsTransfer: (() -> Unit)? = null,
     onOwed: (() -> Unit)? = null,
     onSplit: (() -> Unit)? = null,
+    hidden: Boolean = false,
+    onHide: ((Boolean) -> Unit)? = null,
+    onSplitTags: (() -> Unit)? = null,
+    onRule: (() -> Unit)? = null,
 ) {
     var notMine by remember { mutableStateOf(initial.notMine) }
+    var isHidden by remember { mutableStateOf(hidden) }
     var amount by remember { mutableStateOf(initial.amount.editable()) }
     var note by remember { mutableStateOf(initial.note) }
     var refund by remember { mutableStateOf(refundPending) }
@@ -547,6 +566,13 @@ fun ExpenseSheet(
         }
         BigAmountInput(amount, { amount = it }, currencySymbol(currency))
         SwitchRow("Pagado con dinero de otro", "Lo compraste por encargo con dinero que te pasaron: no cuenta como gasto tuyo", notMine) { notMine = it }
+        if (onHide != null && initial.id != 0L) SwitchRow("Ocultar de mis números", "Sigue en la lista, pero no cuenta en gastos, límites ni informes", isHidden) { isHidden = it; onHide(it) }
+        if (initial.id != 0L && (onSplitTags != null || onRule != null)) {
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onSplitTags != null) TextButton(onClick = onSplitTags) { Text("Dividir en categorías", color = P.gain) }
+                if (onRule != null) TextButton(onClick = onRule) { Text("Crear regla", color = P.gain) }
+            }
+        }
         TextInput(note, { t ->
             note = t
             if (!tagChosen) {
@@ -629,8 +655,11 @@ fun AccountSheet(
     onDismiss: () -> Unit,
     title: String? = null,
     types: List<AccountType> = AccountType.entries,
+    hiddenFromWorth: Boolean = false,
+    onHideFromWorth: ((Boolean) -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf(initial.name) }
+    var outOfWorth by remember { mutableStateOf(hiddenFromWorth) }
     var type by remember { mutableStateOf(initial.type) }
     var balance by remember { mutableStateOf(initial.balance.editable()) }
     var note by remember { mutableStateOf(initial.note) }
@@ -665,6 +694,7 @@ fun AccountSheet(
             }
         }
 
+        if (onHideFromWorth != null && initial.id != 0L) SwitchRow("No contar en mi patrimonio", "La cuenta sigue aquí, pero no suma a tu patrimonio", outOfWorth) { outOfWorth = it; onHideFromWorth(it) }
         SwitchRow("Da intereses", "Cuenta remunerada, depósito, fondo monetario…", paysInterest) { paysInterest = it }
         if (paysInterest) {
             AmountField(rate, { rate = it }, "Rentabilidad anual (TAE)", suffix = "%")

@@ -102,6 +102,31 @@ data class Settings(
     /** Salud de la vaca (0–100) y último día ya contado (0 = aún no ha llegado). */
     val petHealth: Int = com.caudal.finanzas.domain.VacaPet.START,
     val petDay: Long = 0,
+    /** Hitos de "Tu futuro" ("tipo|año|importe;…") y la meta de patrimonio. */
+    val forecastRaw: String = "",
+    val forecastTarget: Double = 0.0,
+    /** Plan B de "Tu futuro" (para comparar). */
+    val forecastRawB: String = "",
+    /** Gastos ocultos de tus números (no se borran). */
+    val hiddenIds: Set<Long> = emptySet(),
+    /** Reglas "Siempre que ponga…" (`SpendRules`). */
+    val rulesRaw: String = "",
+    /** Hasta cuándo (createdAt) están revisados los movimientos; 0 = aún no se ha empezado. */
+    val reviewedAt: Long = 0,
+    /** Categorías cuyo límite arrastra lo que sobra (o falta) al mes siguiente. */
+    val rolloverTags: Set<String> = emptySet(),
+    /** Avisar de cada gasto de más de este importe (0 = no avisar). */
+    val largeAlert: Double = 0.0,
+    /** Cuentas que no cuentan para el patrimonio. */
+    val hiddenAccounts: Set<Long> = emptySet(),
+    /** Estado de cada acción de "Tu plan": "id=done|doing|dismissed;…". */
+    val actionStates: Map<String, String> = emptyMap(),
+    /** Tamaño de la letra (1 = normal). */
+    val fontScale: Float = 1f,
+    /** Lecciones de "Aprende" acertadas. */
+    val lessonsDone: Set<String> = emptySet(),
+    /** Bandeja de avisos (`Notices`). */
+    val noticesRaw: String = "",
 ) {
     companion object { const val NONE = -1L }
 }
@@ -179,6 +204,20 @@ class Prefs private constructor(context: Context) {
         appIcon = sp.getString(APP_ICON, null) ?: com.caudal.finanzas.domain.Shop.DEFAULT_ICON,
         petHealth = sp.getInt(PET_HEALTH, com.caudal.finanzas.domain.VacaPet.START),
         petDay = sp.getLong(PET_DAY, 0),
+        forecastRaw = sp.getString(FORECAST, "") ?: "",
+        forecastTarget = sp.getFloat(FORECAST_TARGET, 0f).toDouble(),
+        forecastRawB = sp.getString(FORECAST_B, "") ?: "",
+        hiddenIds = (sp.getStringSet(HIDDEN_IDS, emptySet()) ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet(),
+        rulesRaw = (sp.getString(RULES, "") ?: "").also { com.caudal.finanzas.domain.SpendRules.all = com.caudal.finanzas.domain.SpendRules.parse(it) },
+        reviewedAt = sp.getLong(REVIEWED_AT, 0),
+        rolloverTags = sp.getStringSet(ROLLOVER, emptySet()) ?: emptySet(),
+        largeAlert = sp.getFloat(LARGE_ALERT, 0f).toDouble(),
+        hiddenAccounts = (sp.getStringSet(HIDDEN_ACCOUNTS, emptySet()) ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet()
+            .also { com.caudal.finanzas.domain.HiddenAccounts.ids = it },
+        actionStates = (sp.getString(ACTION_STATES, "") ?: "").split(';').mapNotNull { e -> e.split('=').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap(),
+        fontScale = sp.getFloat(FONT_SCALE, 1f),
+        lessonsDone = sp.getStringSet(LESSONS, emptySet()) ?: emptySet(),
+        noticesRaw = sp.getString(NOTICES, "") ?: "",
     )
 
     /** El objetivo único de antes pasa a ser el primero de la lista. */
@@ -274,6 +313,34 @@ class Prefs private constructor(context: Context) {
         putStringSet(OWNED, (sp.getStringSet(OWNED, emptySet()) ?: emptySet()) + id)
     }
     fun setStyle(id: String) = edit { putString(STYLE, id) }
+    fun setForecast(raw: String, target: Double) = edit { putString(FORECAST, raw); putFloat(FORECAST_TARGET, target.toFloat()) }
+    fun setForecastB(raw: String) = edit { putString(FORECAST_B, raw) }
+    fun setHidden(id: Long, hidden: Boolean) = edit {
+        val now = (sp.getStringSet(HIDDEN_IDS, emptySet()) ?: emptySet())
+        putStringSet(HIDDEN_IDS, if (hidden) now + id.toString() else now - id.toString())
+    }
+    fun setRules(raw: String) = edit { putString(RULES, raw) }
+    fun setReviewedAt(t: Long) = edit { putLong(REVIEWED_AT, t) }
+    fun setRollover(tag: String, on: Boolean) = edit {
+        val now = sp.getStringSet(ROLLOVER, emptySet()) ?: emptySet()
+        putStringSet(ROLLOVER, if (on) now + tag else now - tag)
+    }
+    fun setLargeAlert(v: Double) = edit { putFloat(LARGE_ALERT, v.toFloat()) }
+    fun setHiddenAccount(id: Long, hidden: Boolean) = edit {
+        val now = sp.getStringSet(HIDDEN_ACCOUNTS, emptySet()) ?: emptySet()
+        putStringSet(HIDDEN_ACCOUNTS, if (hidden) now + id.toString() else now - id.toString())
+    }
+    fun setActionState(id: String, state: String?) = edit {
+        val map = settings.value.actionStates.toMutableMap()
+        if (state == null) map.remove(id) else map[id] = state
+        putString(ACTION_STATES, map.entries.joinToString(";") { "${it.key}=${it.value}" })
+    }
+    fun setFontScale(v: Float) = edit { putFloat(FONT_SCALE, v) }
+    fun addLesson(id: String) = edit { putStringSet(LESSONS, (sp.getStringSet(LESSONS, emptySet()) ?: emptySet()) + id) }
+    /** Guarda un aviso en la bandeja (se llama al mandar cualquier notificación). */
+    fun addNotice(title: String, text: String, at: Long = System.currentTimeMillis()) =
+        edit { putString(NOTICES, com.caudal.finanzas.domain.Notices.add(sp.getString(NOTICES, "") ?: "", com.caudal.finanzas.domain.Notice(at, title, text))) }
+    fun clearNotices() = edit { putString(NOTICES, "") }
     fun setAppIcon(id: String) = edit { putString(APP_ICON, id) }
     fun toggleReviewedSub(key: String) {
         val now = sp.getStringSet(REVIEWED_SUBS, emptySet()) ?: emptySet()
@@ -361,6 +428,19 @@ class Prefs private constructor(context: Context) {
         private const val APP_ICON = "app_icon"
         private const val PET_HEALTH = "pet_health"
         private const val PET_DAY = "pet_day"
+        private const val FORECAST = "forecast_events"
+        private const val FORECAST_B = "forecast_events_b"
+        private const val HIDDEN_IDS = "hidden_expenses"
+        private const val RULES = "spend_rules"
+        private const val REVIEWED_AT = "reviewed_at"
+        private const val ROLLOVER = "rollover_tags"
+        private const val LARGE_ALERT = "large_alert"
+        private const val HIDDEN_ACCOUNTS = "hidden_accounts"
+        private const val ACTION_STATES = "action_states"
+        private const val FONT_SCALE = "font_scale"
+        private const val LESSONS = "lessons_done"
+        private const val NOTICES = "notices"
+        private const val FORECAST_TARGET = "forecast_target"
         private const val ROUND_UP = "round_up_week"
         private const val SEEN_NEWS = "seen_news"
         private const val RECENT_TICKERS = "recent_tickers"

@@ -31,8 +31,8 @@ object Visits {
 // ---------- Leche ----------
 
 /** Litros de leche: lo ganado con retos, logros y metas de racha, menos lo gastado en la tienda y en dar de comer a la vaca. */
-data class MilkWallet(val fromChallenges: Int, val fromAchievements: Int, val fromStreaks: Int, val spent: Int) {
-    val earned get() = fromChallenges + fromAchievements + fromStreaks
+data class MilkWallet(val fromChallenges: Int, val fromAchievements: Int, val fromStreaks: Int, val spent: Int, val fromLessons: Int = 0) {
+    val earned get() = fromChallenges + fromAchievements + fromStreaks + fromLessons
     val balance get() = maxOf(0, earned - spent)
 }
 
@@ -40,9 +40,9 @@ object Milk {
     /** Cada logro conseguido da 2 litros. */
     const val PER_ACHIEVEMENT = 2
 
-    fun wallet(challengeLitres: Int, achievementsUnlocked: Int, visitRecord: Int, spent: Int) = MilkWallet(
+    fun wallet(challengeLitres: Int, achievementsUnlocked: Int, visitRecord: Int, spent: Int, lessonLitres: Int = 0) = MilkWallet(
         challengeLitres, achievementsUnlocked * PER_ACHIEVEMENT,
-        Visits.GOALS.filter { visitRecord >= it.first }.sumOf { it.second }, spent,
+        Visits.GOALS.filter { visitRecord >= it.first }.sumOf { it.second }, spent, lessonLitres,
     )
 }
 

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Euro
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
@@ -60,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,6 +97,21 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
 @Composable
 private fun Divider() = HorizontalDivider(Modifier.padding(start = 72.dp), color = P.line)
 
+/** Fila de opciones en píldora (la elegida en lavanda). */
+@Composable
+private fun ChoiceRow(options: List<Pair<Double, String>>, current: Double, onPick: (Double) -> Unit) {
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (v, label) ->
+            val on = kotlin.math.abs(v - current) < 0.01
+            Text(
+                label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (on) androidx.compose.ui.graphics.Color.White else P.ink,
+                modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(if (on) com.caudal.finanzas.ui.Vaca.Prado else P.chip)
+                    .clickable { onPick(v) }.padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun AppSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Switch(
@@ -106,6 +123,11 @@ private fun AppSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Bool
 @Composable
 fun SettingsScreen(appVm: AppViewModel, vm: FinanceViewModel, activity: FragmentActivity, onBack: () -> Unit, onRepeatSetup: () -> Unit) {
     val settings by appVm.settings.collectAsStateWithLifecycle()
+    // Reglas "Siempre que ponga…": lista y nueva regla.
+    var rulesOpen by remember { mutableStateOf(false) }
+    var ruleNew by remember { mutableStateOf(false) }
+    if (rulesOpen) RulesSheet(com.caudal.finanzas.domain.SpendRules.parse(settings.rulesRaw), onAdd = { rulesOpen = false; ruleNew = true }, onRemove = { vm.removeRule(it) }, onDismiss = { rulesOpen = false })
+    if (ruleNew) RuleSheet("", null, onSave = { vm.addRule(it); ruleNew = false }, onDismiss = { ruleNew = false })
     val socialVm: com.caudal.finanzas.social.SocialViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val social by socialVm.state.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -236,6 +258,30 @@ fun SettingsScreen(appVm: AppViewModel, vm: FinanceViewModel, activity: Fragment
                     Spacer(Modifier.height(12.dp))
                     BrandButton("Dar permiso", openListenerSettings, Modifier.fillMaxWidth())
                     TextButton(onClick = openAppInfo, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Información de la app", color = P.ink) }
+                }
+            }
+        }
+
+        // ---------- Herramientas (como en Origin) ----------
+        item { SectionTitle("Herramientas") }
+        item {
+            SettingsGroup {
+                ListRow(
+                    "Tus reglas",
+                    subtitle = com.caudal.finanzas.domain.SpendRules.parse(settings.rulesRaw).size.let { if (it == 0) "\"Siempre que ponga X, ponlo en Y\" u ocúltalo" else "$it ${if (it == 1) "regla" else "reglas"}" },
+                    leading = { IconTile(Icons.Filled.Rule, SeriesColors[0]) },
+                    onClick = { rulesOpen = true },
+                )
+                Divider()
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Aviso de gasto grande", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.ink)
+                    Text("Te aviso al momento de cada pago con tarjeta por encima de:", fontSize = 13.sp, color = P.muted)
+                    ChoiceRow(listOf(0.0 to "No", 50.0 to "50 €", 100.0 to "100 €", 200.0 to "200 €", 500.0 to "500 €"), settings.largeAlert) { vm.setLargeAlert(it) }
+                }
+                Divider()
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Tamaño de la letra", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.ink)
+                    ChoiceRow(listOf(1.0 to "Normal", 1.15 to "Grande", 1.3 to "Muy grande"), settings.fontScale.toDouble()) { vm.setFontScale(it.toFloat()) }
                 }
             }
         }

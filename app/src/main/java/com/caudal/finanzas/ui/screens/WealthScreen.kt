@@ -46,6 +46,7 @@ import com.caudal.finanzas.FinanceViewModel
 import com.caudal.finanzas.data.Account
 import com.caudal.finanzas.data.Settings
 import com.caudal.finanzas.domain.isSaving
+import com.caudal.finanzas.domain.isAsset
 import com.caudal.finanzas.domain.isDebt
 import androidx.compose.material.icons.filled.Savings
 import com.caudal.finanzas.ui.Amount
@@ -87,14 +88,17 @@ fun WealthScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
     val money = LocalMoney.current
     var period by rememberSaveable { mutableStateOf(Period.MONTH) }
 
-    val availableAccounts = accounts.filter { !it.isSaving() && !it.isDebt() }
+    val availableAccounts = accounts.filter { !it.isSaving() && !it.isDebt() && !it.isAsset() }
     val debtAccounts = accounts.filter { it.isDebt() }
     val savingAccounts = accounts.filter { it.isSaving() }
     val available = availableAccounts.sumOf { it.balance }
     val saved = savingAccounts.sumOf { it.balance }
     val cryptoValue = crypto.sumOf { it.amount * it.price }
     val stockValue = stocks.sumOf { it.shares * it.price }
-    val total = available + saved + cryptoValue + stockValue - debtAccounts.sumOf { it.balance }
+    // Con bienes (casa, coche…) y sin las cuentas que ocultaste del patrimonio.
+    val assetAccounts = accounts.filter { it.isAsset() }
+    val wealthNow = com.caudal.finanzas.domain.Wealth.of(accounts, crypto, stocks)
+    val total = wealthNow.total
     val incomesAll by vm.incomes.collectAsStateWithLifecycle()
     val transfersAll by vm.transfers.collectAsStateWithLifecycle()
     val expensesAll by vm.allExpenses.collectAsStateWithLifecycle()
@@ -207,7 +211,9 @@ fun WealthScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
         if (accounts.isEmpty()) {
             item { SetupCard(args.onEdit, onStepByStep = onStartSetup) }
         }
-        listOf("Disponible" to availableAccounts, "Ahorro" to savingAccounts, "Deudas" to debtAccounts).filter { it.second.isNotEmpty() }.forEach { (label, list) ->
+        // Cómo está repartido (como en Origin).
+        if (hasData) item { AllocationCard(com.caudal.finanzas.domain.WealthSplit.of(wealthNow)) }
+        listOf("Disponible" to availableAccounts, "Ahorro" to savingAccounts, "Bienes" to assetAccounts, "Deudas" to debtAccounts).filter { it.second.isNotEmpty() }.forEach { (label, list) ->
             item(key = "h-$label") {
                 Overline("$label · ${money.format(list.sumOf { it.balance })}", Modifier.padding(start = 8.dp, top = 4.dp))
             }

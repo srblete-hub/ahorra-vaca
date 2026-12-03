@@ -42,6 +42,22 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 - **El prado** (`PetGameScreen`, `ui/screens/PetGameUi.kt`; se abre con la tarjeta de leche de Inicio): la vaca como juego. El cielo sigue su salud (sol, nubes, lluvia, tormenta; de noche, estrellas);
   se le da leche **arrastrando la botella** hasta ella (o tocándola), con corazones y un salto; tocarla la acaricia; desmayada (ojos en cruz, tumbada, "zzz") se **revive** con `VacaPet.litresToRevive` (hasta 30 de salud).
   Abajo: cómo vas hoy (si te pasas, mañana pierde salud) y "Gana más leche" (reto en marcha o sugerido con "Empezar", próxima meta de racha, logros cercanos).
+- **Tu plan** (`domain/ActionPlan.kt`, `ActionPlanScreen`; tarjeta "Tu plan" en Inicio bajo "En el banco"), inspirado en Origin con reglas fijas:
+  nota de salud 0–100 con comprobaciones (ahorro >10 %, gastas menos de lo que entra, vivienda <30 %, transporte <20 %, límites puestos, ritmo del mes, colchón de 3 meses, sin deudas)
+  y acciones ordenadas por euros al año: dinero parado en el banco (por encima de 1,5 meses de gasto, al interés de tu cuenta de ahorro o un 2 %), suscripciones, comisiones,
+  subidas de precio, compras repetidas, comida a domicilio, categorías disparadas y vivienda alta. Además: **presupuesto sugerido** (mediana de 6 meses, −10 % en lo no necesario; "Poner estos límites"),
+  **tus últimos 6 meses** (entró/salió/sobró) y **tu semana** (también aviso el domingo a las 19:00 en `BillWatch`).
+- **Tu futuro** (`domain/Forecast.kt`, `ForecastScreen`): patrimonio a 30 años con 1.000 futuros (Monte Carlo: invertido 5 % ± 15 %, ahorro 2 %, sin inflación), banda p10–p90,
+  hitos de vida (comprar casa, hijo, cambio de trabajo, coche, dinero extra, jubilación; guardados en `Prefs.forecastRaw`) y probabilidad de llegar a tu meta. Siempre con aviso de que no es una recomendación.
+- **Herramientas de Origin** (`domain/OriginTools.kt`, `ui/screens/OriginUi.kt`), sin IA y gratis:
+  **reglas** "Siempre que ponga X → categoría / ocultar" (`SpendRules`, mandan en `spendTag()`; Ajustes → Herramientas y "Crear regla" en un gasto);
+  **ocultar un gasto** de tus números (`Prefs.hiddenIds`, se filtra al montar `FinanceData`); **dividir un gasto en categorías**; **editar en bloque** (barra de selección: Categoría, Ocultar, Borrar con "Deshacer");
+  **revisar movimientos nuevos** (`ReviewQueue`, tarjeta en Inicio); **aviso de gasto grande** (Ajustes, en `PaymentRecorder.record`); **enlace "Dar de baja"** en suscripciones conocidas (`CancelLinks`);
+  **bienes** (vivienda, vehículo, otros: `AccountType.PROPERTY/VEHICLE/VALUABLES`, `Wealth.assets`) y **no contar una cuenta en el patrimonio** (`HiddenAccounts`); **reparto del patrimonio** (`AllocationCard`);
+  **arrastre de límites** (`Rollover`, interruptor en el límite); **¿Adónde va tu dinero?** (flujo tipo Sankey en Tu plan); acciones **en marcha / hechas / descartadas** (`Prefs.actionStates`);
+  **tu semana en historias** (`WeekStoriesScreen`); **bandeja de avisos** (campana arriba; toda notificación se guarda con `Prefs.addNotice`); **tamaño de letra** (Ajustes);
+  **tu cartera hoy** (Inversión); **Aprende** (`Lessons`: 10 lecciones de 1 minuto, acertar da leche); en Tu futuro: **Plan A / Plan B**, gastos e ingresos extra con duración, ver con inflación del 3 % y desglose año a año.
+  Lo de Origin que no encaja (EE. UU., de pago o con IA): puntuación de crédito, impuestos, testamentos, su cuenta remunerada, Amazon/Gmail, asesor con IA, pareja (Supabase sin configurar).
 - **Tienda** (`Shop`): iconos del móvil (`activity-alias` `Launcher_*` en el manifiesto; `vm.setAppIcon` activa uno) y estilos (`CaudalTheme(style)`: Lavanda, Prado, Chicle, Limón, Noche).
 - **Juntar pagos / sumar**: en Movimientos y en Inicio (misma selección `MoveSelection` y barra `MoveSelectionBar`), mantener pulsado, seleccionar y "Juntar" ("Cine jueves"). El desglose va en `rawText` (`Events.encode/parse`); se ve al abrir el evento y se puede "Separar".
 - **Diccionario de comercios**: `domain/MerchantDictionary.kt` se genera con `python tools/generar_diccionario.py tools/diccionario_comercios_finanzas.json app/src/main/java/com/caudal/finanzas/domain/MerchantDictionary.kt` (filtra genéricas, ambiguas y la lista `REVIEW_DROP`). No editarlo a mano.

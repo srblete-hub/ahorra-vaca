@@ -238,6 +238,8 @@ fun InvestmentsScreen(vm: FinanceViewModel, args: ScreenArgs, kind: InvestKind, 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = args.contentPadding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { ScreenTitle("Inversiones") { args.headerActions() } }
         item { Segmented(InvestKind.entries, kind, { it.label }, onKind) }
+        // Tu cartera hoy: lo que has ganado o perdido en 24 h y lo que más se ha movido.
+        if (positions.isNotEmpty()) item { MarketBriefCard(positions.map { Triple(it.symbol, it.value, dayChanges[it.symbol]) }) }
 
         // ---------- Valor actual ----------
         item {

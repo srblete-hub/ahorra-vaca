@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.DonutLarge
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
@@ -111,7 +112,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
 private val Tab.barLabel get() = if (this == Tab.BUDGET) "Movimientos" else label
 
 /** Pantallas que se abren por encima de las pestañas. */
-enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS, STREAK, MILK, PET }
+enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS, STREAK, MILK, PET, ACTIONS, FORECAST, INBOX, WEEK, LEARN }
 
 /** Lo común a todas las pestañas: márgenes, abrir formularios y los botones de la cabecera. */
 data class ScreenArgs(
@@ -148,6 +149,13 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    // Borrados en bloque: el aviso trae "Deshacer".
+    LaunchedEffect(Unit) {
+        vm.undo.collect { msg ->
+            val r = snackbar.showSnackbar(msg, actionLabel = "Deshacer", duration = androidx.compose.material3.SnackbarDuration.Long)
+            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoBulkDelete()
+        }
+    }
     // Permiso para avisarte cuando te acercas a un límite (Android 13+), una vez por sesión.
     val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -269,7 +277,8 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                 BackHandler { openHolding = null }
                 com.caudal.finanzas.ui.screens.HoldingDetailScreen(vm, shown.removePrefix("holding:"), settings.dayChanges, onEdit = { editing = it }, onBack = { openHolding = null })
             } else if (shown.startsWith("overlay:")) {
-                BackHandler { overlay = null }
+                // Atrás vuelve a la pantalla de la que vienes (Tu futuro → Tu plan, simulador → análisis, tienda → prado).
+                BackHandler { overlay = when (overlay) { Overlay.FORECAST, Overlay.WEEK, Overlay.LEARN -> Overlay.ACTIONS; Overlay.SIMULATOR -> Overlay.INSIGHTS; else -> null } }
                 val onEdit: (Editing) -> Unit = { editing = it }
                 when (Overlay.valueOf(shown.removePrefix("overlay:"))) {
                     Overlay.INSIGHTS -> InsightsScreen(vm, settings, onEdit, onOpen = { overlay = it }, onBack = { overlay = null })
@@ -292,6 +301,70 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                         startTab = 1,
                         onPet = { overlay = Overlay.PET },
                     )
+                }
+                // Tu plan: nota de salud, acciones con euros, presupuesto sugerido, 6 meses y tu semana.
+                Overlay.ACTIONS -> {
+                    val planning by vm.planning.collectAsStateWithLifecycle()
+                    val money = com.caudal.finanzas.ui.LocalMoney.current
+                    planning?.let { p ->
+                        val limits = com.caudal.finanzas.domain.Budgeting.parseLimits(settings.tagLimitsRaw)
+                        val plan = remember(p.data, limits) { com.caudal.finanzas.domain.ActionPlanner.of(p.data, limits, money::format) }
+                        val suggested = remember(p.data) { com.caudal.finanzas.domain.SuggestedBudget.of(p.data) }
+                        com.caudal.finanzas.ui.screens.ActionPlanScreen(
+                            plan, suggested, remember(p.data) { com.caudal.finanzas.domain.CashFlowHistory.of(p.data) }, remember(p.data) { com.caudal.finanzas.domain.WeekRecaps.of(p.data) },
+                            onApplyLimits = { vm.applySuggestedLimits(suggested) },
+                            onTarget = { t ->
+                                when (t) {
+                                    com.caudal.finanzas.domain.ActionTarget.WEALTH -> { overlay = null; tab = Tab.WEALTH }
+                                    com.caudal.finanzas.domain.ActionTarget.SUBSCRIPTIONS -> { overlay = null; tab = Tab.HOME; homeRequest = "subs" }
+                                    com.caudal.finanzas.domain.ActionTarget.LIMITS -> { overlay = null; tab = Tab.BUDGET }
+                                    com.caudal.finanzas.domain.ActionTarget.INSIGHTS -> overlay = Overlay.INSIGHTS
+                                    com.caudal.finanzas.domain.ActionTarget.NONE -> {}
+                                }
+                            },
+                            onForecast = { overlay = Overlay.FORECAST },
+                            onBack = { overlay = null },
+                            states = settings.actionStates, onState = { id, st -> vm.setActionState(id, st) },
+                            flow = remember(p.data) { com.caudal.finanzas.domain.MoneyFlows.of(p.data) },
+                            onWeek = { overlay = Overlay.WEEK }, onLearn = { overlay = Overlay.LEARN }, lessonsDone = settings.lessonsDone.size,
+                        )
+                    }
+                }
+                Overlay.INBOX -> com.caudal.finanzas.ui.screens.InboxScreen(com.caudal.finanzas.domain.Notices.parse(settings.noticesRaw), onClear = { vm.clearNotices() }, onBack = { overlay = null })
+                Overlay.LEARN -> com.caudal.finanzas.ui.screens.LearnScreen(settings.lessonsDone, onCorrect = { vm.completeLesson(it) }, onBack = { overlay = null })
+                Overlay.WEEK -> {
+                    val planning by vm.planning.collectAsStateWithLifecycle()
+                    planning?.let { p ->
+                        val d = p.data
+                        val days = (6 downTo 0).map { d.today.minusDays(it.toLong()) }.map { day ->
+                            day to d.spending.filter { it.epochDay == day.toEpochDay() && !com.caudal.finanzas.domain.Budgeting.isFixed(it, d.bills) }.sumOf { it.amount }
+                        }
+                        val money = com.caudal.finanzas.ui.LocalMoney.current
+                        val upcoming = com.caudal.finanzas.domain.BillReminders.upcoming(d).filter { it.daysFrom(d.today) in 0..7 }.map { it.bill.name to money.format(it.bill.amount) }
+                        val invested = d.wealth.invested
+                        val today = d.stocks.sumOf { s -> s.shares * s.price * ((settings.dayChanges[s.ticker] ?: 0.0) / (100 + (settings.dayChanges[s.ticker] ?: 0.0))) } +
+                            d.crypto.sumOf { c -> c.amount * c.price * ((settings.dayChanges[c.symbol] ?: 0.0) / (100 + (settings.dayChanges[c.symbol] ?: 0.0))) }
+                        com.caudal.finanzas.ui.screens.WeekStoriesScreen(
+                            com.caudal.finanzas.domain.WeekRecaps.of(d), days, d.snapshots.sortedBy { it.epochDay }.takeLast(60).map { it.total } + d.wealth.total,
+                            upcoming, if (invested > 0) invested to today else null, onBack = { overlay = Overlay.ACTIONS },
+                        )
+                    }
+                }
+                // Tu futuro: patrimonio a 30 años con hitos de vida y probabilidad de llegar a la meta.
+                Overlay.FORECAST -> {
+                    val planning by vm.planning.collectAsStateWithLifecycle()
+                    planning?.let { p ->
+                        val base = com.caudal.finanzas.domain.ForecastInput(
+                            p.data.wealth.total, p.data.wealth.invested, p.data.monthlyIncome,
+                            com.caudal.finanzas.domain.ActionPlanner.averageMonthlySpend(p.data), emptyList(),
+                        )
+                        com.caudal.finanzas.ui.screens.ForecastScreen(
+                            base, com.caudal.finanzas.domain.LifeEvent.parseAll(settings.forecastRaw), settings.forecastTarget,
+                            onSave = { e, t -> vm.setForecast(e, t) },
+                            onBack = { overlay = Overlay.ACTIONS },
+                            eventsB = com.caudal.finanzas.domain.LifeEvent.parseAll(settings.forecastRawB), onSaveB = { vm.setForecastB(it) },
+                        )
+                    }
                 }
                 // El prado: la vaca como un juego (darle leche, misiones para ganar más).
                 Overlay.PET -> {
@@ -349,6 +422,7 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                                 onClick = { appVm.setHideAmounts(!settings.hideAmounts) },
                             )
                             PillIcon(Icons.Filled.Add, "Añadir", onClick = { editing = Editing.Chooser })
+                            PillIcon(Icons.Filled.NotificationsNone, "Avisos", onClick = { overlay = Overlay.INBOX })
                             PillIcon(Icons.Outlined.Newspaper, "Noticias", onClick = { overlay = Overlay.NEWS })
                             PillIcon(Icons.Outlined.Settings, "Ajustes", onClick = { showSettings = true })
                         }
@@ -393,6 +467,10 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                 onNotPayment = if (e.expense.fromCard && e.expense.id != 0L) ({ vm.notAPayment(e.expense); close() }) else null,
                 onIsTransfer = { editing = Editing.ConvertTransfer(e.expense) },
                 onSplit = if (com.caudal.finanzas.domain.Events.parse(e.expense.rawText) != null) ({ vm.splitEvent(e.expense); close() }) else null,
+                hidden = e.expense.id in settings.hiddenIds,
+                onHide = { vm.setHidden(e.expense, it) },
+                onSplitTags = { editing = Editing.SplitTags(e.expense) },
+                onRule = { editing = Editing.RuleForm(e.expense.note, com.caudal.finanzas.domain.SpendTag.of(e.expense.tag)) },
                 onOwed = {
                     val known = com.caudal.finanzas.domain.Debts.people(com.caudal.finanzas.domain.Debts.parse(settings.debtsRaw), com.caudal.finanzas.domain.Debts.parseTricount(settings.tricountRaw))
                     editing = Editing.DebtForm(
@@ -406,6 +484,8 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                 onSave = { vm.save(it); close() },
                 onDelete = if (e.account.id != 0L) ({ confirm = "\"${e.account.name}\"" to { vm.delete(e.account); close() } }) else null,
                 onDismiss = close,
+                hiddenFromWorth = e.account.id in settings.hiddenAccounts,
+                onHideFromWorth = { vm.setHiddenAccount(e.account.id, it) },
             )
             Editing.CoinSearch -> CoinSearchSheet(vm::searchCoins, onPick = { c ->
                 editing = Editing.CryptoForm(com.caudal.finanzas.data.CryptoHolding(coinId = c.id, symbol = c.symbol, name = c.name, amount = 0.0, avgBuyPrice = 0.0))
@@ -482,7 +562,22 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                 e.tag, planning?.limits?.get(e.tag), settings.currency,
                 onSave = { vm.setTagLimit(e.tag, it); close() },
                 onAuto = { vm.setTagLimit(e.tag, null); close() }, onDismiss = close,
+                rollover = e.tag.name in settings.rolloverTags, onRollover = { vm.setRollover(e.tag, it) },
             )
+            is Editing.SplitTags -> com.caudal.finanzas.ui.screens.SplitTagsSheet(e.expense, onSave = { vm.splitByTag(e.expense, it); close() }, onDismiss = close)
+            is Editing.RuleForm -> com.caudal.finanzas.ui.screens.RuleSheet(e.text, e.tag, onSave = { vm.addRule(it); close() }, onDismiss = close)
+            Editing.Rules -> com.caudal.finanzas.ui.screens.RulesSheet(
+                com.caudal.finanzas.domain.SpendRules.parse(settings.rulesRaw), onAdd = { editing = Editing.RuleForm("", null) },
+                onRemove = { vm.removeRule(it) }, onDismiss = close,
+            )
+            Editing.Review -> {
+                val all by vm.allExpenses.collectAsStateWithLifecycle()
+                val pending = com.caudal.finanzas.domain.ReviewQueue.pending(all, settings.reviewedAt)
+                com.caudal.finanzas.ui.screens.ReviewSheet(
+                    pending, onTag = { x, t -> vm.bulkTag(listOf(x.id), t) }, onOpen = { editing = Editing.ExpenseForm(it) },
+                    onDone = { vm.markAllReviewed(); close() }, onDismiss = close,
+                )
+            }
             Editing.ProfileForm -> com.caudal.finanzas.ui.screens.SavingProfileSheet(
                 settings.savingStyle, settings.lifeGoals, settings.bankBuffer, onSave = { st, g, b -> vm.setSavingProfile(st, g); vm.setBankBuffer(b); close() }, onDismiss = close,
             )

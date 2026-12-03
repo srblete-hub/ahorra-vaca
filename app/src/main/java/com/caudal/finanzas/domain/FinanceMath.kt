@@ -18,26 +18,34 @@ import kotlin.math.round
  * Lo que tienes ahora mismo, separado: disponible para el día a día, ahorro (lo guardado y lo que
  * da intereses) e invertido (cripto y acciones a precio de mercado).
  */
-data class Wealth(val available: Double, val savings: Double, val invested: Double, val debts: Double = 0.0) {
-    /** Patrimonio neto: lo que tienes menos lo que debes. */
-    val total get() = available + savings + invested - debts
+data class Wealth(val available: Double, val savings: Double, val invested: Double, val debts: Double = 0.0, val assets: Double = 0.0) {
+    /** Patrimonio neto: lo que tienes (también casa, coche y otros bienes) menos lo que debes. */
+    val total get() = available + savings + invested + assets - debts
     /** Lo construido a largo plazo (ahorro + inversiones − deudas), frente a la liquidez del día a día. */
     val built get() = savings + invested - debts
 
     companion object {
-        fun of(accounts: List<Account>, crypto: List<CryptoHolding>, stocks: List<StockHolding>) = Wealth(
-            available = accounts.filter { !it.isSaving() && !it.isDebt() }.sumOf { it.balance },
-            savings = accounts.filter { it.isSaving() }.sumOf { it.balance },
-            invested = crypto.sumOf { it.amount * it.price } + stocks.sumOf { it.shares * it.price },
-            debts = accounts.filter { it.isDebt() }.sumOf { it.balance },
-        )
+        fun of(all: List<Account>, crypto: List<CryptoHolding>, stocks: List<StockHolding>): Wealth {
+            // Las cuentas que ocultaste del patrimonio no cuentan.
+            val accounts = all.filter { it.id !in com.caudal.finanzas.domain.HiddenAccounts.ids }
+            return Wealth(
+                available = accounts.filter { !it.isSaving() && !it.isDebt() && !it.isAsset() }.sumOf { it.balance },
+                savings = accounts.filter { it.isSaving() }.sumOf { it.balance },
+                invested = crypto.sumOf { it.amount * it.price } + stocks.sumOf { it.shares * it.price },
+                debts = accounts.filter { it.isDebt() }.sumOf { it.balance },
+                assets = accounts.filter { it.isAsset() }.sumOf { it.balance },
+            )
+        }
     }
 }
 
 private val SavingTypes = setOf(AccountType.BANK_SAVINGS, AccountType.HOME_SAVINGS, AccountType.FUND)
 
 /** Es ahorro si da intereses o si es un sitio de guardar (cuenta de ahorro, hucha, fondo). */
-fun Account.isSaving(): Boolean = !isDebt() && (interestRate > 0 || type in SavingTypes)
+fun Account.isSaving(): Boolean = !isDebt() && !isAsset() && (interestRate > 0 || type in SavingTypes)
+
+/** Bienes (casa, coche, otros): suman al patrimonio pero no son dinero para gastar ni ahorro. */
+fun Account.isAsset(): Boolean = type == AccountType.PROPERTY || type == AccountType.VEHICLE || type == AccountType.VALUABLES
 
 fun Account.isDebt(): Boolean = type == AccountType.DEBT
 

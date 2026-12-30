@@ -124,9 +124,9 @@ class QuickAction(val label: String, val icon: ImageVector, val onClick: () -> U
 
 /** La portada de Inicio: lo que dice la vaca, su hueco, lo que tienes en el banco y las cuatro acciones. */
 @Composable
-fun HomeHero(says: List<String>, available: Double, today: Double?, hidden: Boolean, onHide: () -> Unit, actions: List<QuickAction>, onDetail: () -> Unit) {
-    val p = P; val money = LocalMoney.current; val f = heroScale; val stage = LocalMascot.current
-    val scope = rememberCoroutineScope(); val haptics = LocalHapticFeedback.current
+fun HomeHero(says: List<String>, available: Double, today: Double?, hidden: Boolean, onHide: () -> Unit, actions: List<QuickAction>, onCow: () -> Unit, onDetail: () -> Unit) {
+    val p = P; val money = LocalMoney.current; val f = heroScale
+    val haptics = LocalHapticFeedback.current
     var line by remember(says) { mutableIntStateOf(0) }
     LaunchedEffect(says) { if (says.size > 1) { delay(3200); line = 1 } }
     Column(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -143,8 +143,9 @@ fun HomeHero(says: List<String>, available: Double, today: Double?, hidden: Bool
             }
         }
         Box(
-            Modifier.size((COW_W * f).dp, (COW_H * f).dp).semantics { contentDescription = "Tu vaca" }
-                .pressable(1f) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); stage.cheer(scope) },
+            Modifier.size((COW_W * f).dp, (COW_H * f).dp).semantics { contentDescription = "Hablar con la vaca" }
+                // Al tocarla se abre el chat: la misma vaca da la vuelta y sube a la cabecera.
+                .pressable(1f) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onCow() },
         ) {
             Canvas(Modifier.fillMaxSize()) { floorShadow(Offset(size.width / 2, size.height * 0.97f), 150.dp.toPx() * f, alpha = if (p.isDark) 0.5f else 0.3f, color = if (p.isDark) Color.Black else Color(0xFF2E6FB8)) }
         }

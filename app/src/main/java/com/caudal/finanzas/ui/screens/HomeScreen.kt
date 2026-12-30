@@ -255,7 +255,7 @@ fun HomeScreen(
             val name = settings.userName.trim().substringBefore(' ')
             com.caudal.finanzas.ui.penny.HomeHero(
                 listOfNotNull((if (name.isBlank()) "Hola. " else "Hola, $name. ") + phrase, tip), wealth.available, today, settings.hideAmounts, onHide,
-                quickActions, onDetail = { onOpenTab(Tab.WEALTH) },
+                quickActions, onCow = { onOpenTab(Tab.PEPE) }, onDetail = { onOpenTab(Tab.WEALTH) },
             )
         }
         if (p != null && hasMoney) item(key = "plan") {

@@ -240,6 +240,10 @@ class AppTourTest {
         closeCelebration()
         homeTop()
         shot("05_inicio")
+        // Tocar a la vaca de la portada (con un toque de verdad) abre el chat.
+        compose.onNodeWithContentDescription("Hablar con la vaca").performClick()
+        compose.waitUntil(5_000) { exists("Lo que gastas al mes") }
+        tab("Inicio"); homeTop()
         // La racha, la leche, la vaca y la tienda.
         compose.onNodeWithContentDescription("Menú").performClick()
         compose.waitUntil(5_000) { has("El prado") }

@@ -141,6 +141,16 @@ class PepeTest {
         assertEquals(1, m.length()); assertTrue(m.getJSONObject(0).getString("content").contains("No lo repitas"))
     }
 
+    @Test fun haikuGoesWithoutFallbacksAndIsCheap() = runBlocking {
+        val api = Fake(text("Hola"), text("Hola"))
+        PepeAgent(api, tools).ask("hola", "N", PepeModel.HAIKU, Screen(true)); PepeAgent(api, tools).ask("hola", "N", PepeModel.SONNET, Screen(true))
+        assertEquals("claude-haiku-5-5", api.sent[0].getString("model"))
+        assertFalse(api.sent[0].has("fallbacks")); assertTrue(api.sent[1].has("fallbacks"))
+        assertEquals(0.00015, PepeAgent.cost(json("""{"input_tokens":1000,"output_tokens":100}"""), PepeModel.HAIKU), 1e-9)
+        // Con más de 100.000 tokens, Haiku cuesta cinco veces más.
+        assertEquals(0.1, PepeAgent.cost(json("""{"input_tokens":200000,"output_tokens":0}"""), PepeModel.HAIKU), 1e-9)
+    }
+
     @Test fun refusalAndErrorsAreExplained() = runBlocking {
         try { PepeAgent(Fake(json("""{"stop_reason":"refusal","content":[]}""")), tools).ask("x", "N", PepeModel.OPUS, Screen(true)); fail() } catch (e: PepeError) { assertTrue(e.message!!.contains("no te puedo ayudar")) }
         assertTrue(PepeApi.explain(401, "").contains("clave")); assertTrue(PepeApi.explain(400, """{"error":{"message":"Your credit balance is too low"}}""").contains("saldo"))

@@ -109,7 +109,7 @@ class PepeAgent(private val transport: PepeTransport, private val tools: PepeToo
     private fun body(model: PepeModel, messages: List<JSONObject>) = JSONObject()
         .put("model", model.id).put("max_tokens", 16000)
         .put("output_config", JSONObject().put("effort", "medium"))
-        .put("fallbacks", "default")
+        .apply { if (model.fallbacks) put("fallbacks", "default") }
         .put("cache_control", JSONObject().put("type", "ephemeral"))
         .put("system", SYSTEM).put("tools", tools.schema).put("messages", JSONArray(messages))
 
@@ -117,9 +117,11 @@ class PepeAgent(private val transport: PepeTransport, private val tools: PepeToo
         const val MAX_ROUNDS = 10
 
         /** Coste aproximado en dólares de una respuesta. */
-        fun cost(u: JSONObject, m: PepeModel): Double =
-            (u.optLong("input_tokens") * m.input + u.optLong("output_tokens") * m.output +
-                u.optLong("cache_read_input_tokens") * m.cacheRead + u.optLong("cache_creation_input_tokens") * m.cacheWrite) / 1_000_000.0
+        fun cost(u: JSONObject, m: PepeModel): Double {
+            val new = u.optLong("input_tokens"); val read = u.optLong("cache_read_input_tokens"); val write = u.optLong("cache_creation_input_tokens")
+            val times = if (new + read + write > 100_000) m.longPrompt else 1.0
+            return (new * m.input + u.optLong("output_tokens") * m.output + read * m.cacheRead + write * m.cacheWrite) * times / 1_000_000.0
+        }
 
         val SYSTEM = """
 Eres la vaca de la app «Ahorra, vaca»: llevas las cuentas de una persona en España. Hablas en español de España, cercano y claro.

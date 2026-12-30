@@ -50,6 +50,7 @@ fun PepeSettings(vm: FinanceViewModel) {
                     Text(m.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (on) p.onBrand else p.ink, modifier = Modifier.clip(CircleShape).background(if (on) p.brand else p.chip).pressable(0.96f) { vm.pepeKey.setModel(m) }.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
             }
+            Text(config.model.about, fontSize = 14.sp, lineHeight = 20.sp, color = p.muted, modifier = Modifier.padding(top = 8.dp))
             Text("Este mes llevas unos ${"%.2f".format(ES, config.spentThisMonth)} $ en preguntas (aproximado; lo exacto está en platform.claude.com).", fontSize = 14.sp, lineHeight = 20.sp, color = p.muted, modifier = Modifier.padding(vertical = 12.dp))
             Text("Quitar la clave", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.loss, modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable(0.96f) { vm.pepeKey.delete(); vm.pepe.clear(); message = null }.padding(vertical = 8.dp))
         } else {

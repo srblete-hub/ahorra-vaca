@@ -14,9 +14,17 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Los modelos que puede usar Pepe. Precios en dólares por millón de palabras-ficha (tokens). */
-enum class PepeModel(val id: String, val label: String, val input: Double, val output: Double, val cacheRead: Double, val cacheWrite: Double) {
-    OPUS("claude-opus-5-6", "El mejor", 4.0, 20.0, 0.2, 5.0),
-    SONNET("claude-sonnet-5-6", "Más barato", 2.0, 10.0, 0.1, 2.5),
+enum class PepeModel(
+    val id: String, val label: String, val about: String,
+    val input: Double, val output: Double, val cacheRead: Double, val cacheWrite: Double,
+    /** Si el modelo rechaza algo, la API puede pasárselo a otro. Haiku no lo tiene. */
+    val fallbacks: Boolean = true,
+    /** Cuánto se encarece todo cuando se mandan más de 100.000 tokens. */
+    val longPrompt: Double = 1.0,
+) {
+    OPUS("claude-opus-5-6", "Opus", "El que mejor entiende. Unos 3 céntimos por pregunta.", 4.0, 20.0, 0.2, 5.0),
+    SONNET("claude-sonnet-5-6", "Sonnet", "Equilibrado, para el día a día. Entre 1 y 2 céntimos por pregunta.", 2.0, 10.0, 0.1, 2.5),
+    HAIKU("claude-haiku-5-5", "Haiku", "El más barato, menos de 0,1 céntimos por pregunta. Se puede liar más si le pides algo complicado.", 0.1, 0.5, 0.01, 0.125, fallbacks = false, longPrompt = 5.0),
 }
 
 data class PepeConfig(val hasKey: Boolean = false, val model: PepeModel = PepeModel.OPUS, val spentThisMonth: Double = 0.0)

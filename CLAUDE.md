@@ -39,7 +39,7 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 - Barra de abajo: **Inicio, La vaca y Movimientos**, y aparte el **buscador** (todos los meses). El resto (Patrimonio, Inversión, Suscripciones, Próximos cobros, Tu plan, El prado, Racha, Tienda, Perfil, Ajustes) está en el **Menú**, arriba.
 - Campana arriba con punto rosa si hay avisos sin ver (`noticesSeenAt`). Portada de Inicio: Añadir, Mover, Dividir y Cuentas.
 - **La vaca** (`Assistant.kt`, `PepeSession`): gráfico de puntos por meses, "Revisar" suscripciones, "Si guardas lo que te sobra" (guarda un objetivo real) y el chat.
-  API: HTTP con okhttp (el SDK oficial pesa demasiado para la app), historial que solo crece, `fallbacks` activado; modelos en `PepeModel`. Herramientas en `FinanceTools`.
+  API: HTTP con okhttp (el SDK oficial pesa demasiado para la app), historial que solo crece, `fallbacks` activado; modelos en `PepeModel` (Opus, Sonnet y Haiku; se elige en Ajustes). Herramientas en `FinanceTools`.
   **Micrófono** (`ui/penny/Voice.kt`): el dictado del móvil (`SpeechRecognizer`, gratis) escribe lo que dices en el mensaje; lo repasas y lo envías. No se guarda el audio.
   "¿Qué me he gastado este mes en gasolina?" busca por comercios (`SpendSearch.topicIn`: Repsol, Cepsa…), no por la categoría Transporte; vale con API y sin ella.
 

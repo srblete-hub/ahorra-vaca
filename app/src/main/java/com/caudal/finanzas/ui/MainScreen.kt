@@ -88,6 +88,23 @@ import com.caudal.finanzas.ui.screens.InsightsScreen
 import com.caudal.finanzas.ui.screens.ChatScreen
 import com.caudal.finanzas.ui.screens.SimulatorScreen
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Grass
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -103,16 +120,18 @@ import androidx.compose.ui.unit.sp
 
 enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Filled.Home),
+    PEPE("Pepe", Icons.Filled.AutoAwesome),
     WEALTH("Patrimonio", Icons.Filled.DonutLarge),
     BUDGET("Presupuesto", Icons.Filled.PieChart),
     INVEST("Inversión", Icons.AutoMirrored.Filled.TrendingUp),
     PROFILE("Perfil", Icons.Filled.Person),
 }
-// "Presupuesto" no cabe con letra legible en la barra: allí se llama "Gastos".
 private val Tab.barLabel get() = if (this == Tab.BUDGET) "Movimientos" else label
+/** Las tres de la barra; las demás se abren desde el menú. */
+private val BAR = listOf(Tab.HOME, Tab.PEPE, Tab.BUDGET)
 
 /** Pantallas que se abren por encima de las pestañas. */
-enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS, STREAK, MILK, PET, ACTIONS, FORECAST, INBOX, WEEK, LEARN }
+enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS, STREAK, MILK, PET, ACTIONS, FORECAST, INBOX, WEEK, LEARN, SEARCH }
 
 /** Lo común a todas las pestañas: márgenes, abrir formularios y los botones de la cabecera. */
 data class ScreenArgs(
@@ -144,9 +163,19 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
     val splits by vm.splits.collectAsStateWithLifecycle()
     val planning by vm.planning.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Editing?>(null) }
+    var pepeAsk by remember { mutableStateOf<String?>(null) }
+    val subscriptions = remember(planning?.data) { planning?.data?.let { d -> com.caudal.finanzas.domain.BillReminders.upcoming(d, d.bills.filter(com.caudal.finanzas.domain.BillReminders::isSubscription)) }.orEmpty() }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var celebrate by remember { mutableStateOf<List<com.caudal.finanzas.domain.Achievement>>(emptyList()) }
     val snackbar = remember { SnackbarHostState() }
+    // La vaca que viaja entre pantallas, la hoja de revisar, la isla de confirmación y el menú.
+    val stage = remember { com.caudal.finanzas.ui.penny.MascotStage() }
+    val stageScope = androidx.compose.runtime.rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    var review by rememberSaveable { mutableStateOf(false) }
+    var island by remember { mutableStateOf<com.caudal.finanzas.ui.penny.IslandNote?>(null) }
+    var burst by remember { mutableStateOf(0) }
+    val pepeConfig by vm.pepeKey.config.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // Borrados en bloque: el aviso trae "Deshacer".
@@ -208,7 +237,8 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
             if (categories.isEmpty()) return@LaunchedEffect
             val bank = accounts.firstOrNull { it.id == settings.cardAccountId }?.id ?: accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK }?.id
             editing = Editing.ExpenseForm(com.caudal.finanzas.data.Expense(categoryId = categories.firstOrNull { !it.isSavings }?.id ?: 0, amount = 0.0, epochDay = java.time.LocalDate.now().toEpochDay(), accountId = bank))
-        } else { tab = Tab.HOME; homeRequest = r }
+        } else if (r == "pepe") tab = Tab.PEPE
+        else { tab = Tab.HOME; homeRequest = r }
         appVm.openRequest.value = null
     }
     val reading by appVm.readingTicket.collectAsStateWithLifecycle()
@@ -235,7 +265,7 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
         )
     }
 
-    CompositionLocalProvider(LocalMoney provides MoneyFormat(settings.currency, settings.hideAmounts)) {
+    CompositionLocalProvider(LocalMoney provides MoneyFormat(settings.currency, settings.hideAmounts), com.caudal.finanzas.ui.penny.LocalMascot provides stage) {
         Box(Modifier.fillMaxSize().appBackground(P)) {
             if (!settings.onboardingDone) {
                 OnboardingScreen(vm, onEdit = { editing = it }, onFinish = { appVm.setOnboardingDone(true); tab = Tab.HOME })
@@ -250,6 +280,13 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                 else -> "tabs"
             }
             val reduce = com.caudal.finanzas.ui.Motion.reduced()
+            val status = maxOf(WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(), WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+            val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+            // Todo lo que se abre desde el menú.
+            val go: (() -> Unit) -> Unit = { action -> menu = false; action() }
+            // Qué hay detrás de la hoja de revisar se desenfoca y se aclara.
+            val behind by androidx.compose.animation.core.animateFloatAsState(if (review) 1f else 0f, androidx.compose.animation.core.tween(if (reduce) 0 else 260), label = "detrás")
+            Box(Modifier.fillMaxSize().then(if (behind > 0.01f) Modifier.blur((14 * behind).dp) else Modifier)) {
             androidx.compose.animation.AnimatedContent(
                 targetState = screen,
                 transitionSpec = {
@@ -330,6 +367,7 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                         )
                     }
                 }
+                Overlay.SEARCH -> com.caudal.finanzas.ui.penny.SearchScreen(allExpenses, incomes, onExpense = { editing = Editing.ExpenseForm(it) }, onIncome = { editing = Editing.IncomeForm(it) }, onBack = { overlay = null })
                 Overlay.INBOX -> com.caudal.finanzas.ui.screens.InboxScreen(com.caudal.finanzas.domain.Notices.parse(settings.noticesRaw), onClear = { vm.clearNotices() }, onBack = { overlay = null })
                 Overlay.LEARN -> com.caudal.finanzas.ui.screens.LearnScreen(settings.lessonsDone, onCorrect = { vm.completeLesson(it) }, onBack = { overlay = null })
                 Overlay.WEEK -> {
@@ -409,22 +447,18 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
             } else Box(Modifier.fillMaxSize()) {
                 if (tab != Tab.HOME) BackHandler { tab = Tab.HOME }
 
-                val status = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
                 val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val args = ScreenArgs(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = status + 8.dp, bottom = nav + 104.dp),
                     onEdit = { editing = it },
                     headerActions = {
-                        HeaderPill {
-                            PillIcon(
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.caudal.finanzas.ui.penny.GlassCircle(
                                 if (settings.hideAmounts) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                if (settings.hideAmounts) "Mostrar importes" else "Ocultar importes",
-                                onClick = { appVm.setHideAmounts(!settings.hideAmounts) },
-                            )
-                            PillIcon(Icons.Filled.Add, "Añadir", onClick = { editing = Editing.Chooser })
-                            PillIcon(Icons.Filled.NotificationsNone, "Avisos", onClick = { overlay = Overlay.INBOX })
-                            PillIcon(Icons.Outlined.Newspaper, "Noticias", onClick = { overlay = Overlay.NEWS })
-                            PillIcon(Icons.Outlined.Settings, "Ajustes", onClick = { showSettings = true })
+                                if (settings.hideAmounts) "Mostrar importes" else "Ocultar importes", size = 44.dp, iconSize = 20.dp,
+                            ) { appVm.setHideAmounts(!settings.hideAmounts) }
+                            com.caudal.finanzas.ui.penny.GlassCircle(Icons.Filled.Add, "Añadir", size = 44.dp) { editing = Editing.Chooser }
+                            com.caudal.finanzas.ui.penny.MenuCircle { menu = true }
                         }
                     },
                     onOpenAccount = { openAccount = it.id },
@@ -438,7 +472,36 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                         onOpenSettings = { showSettings = true }, onStartSetup = { appVm.setOnboardingDone(false) },
                         onOpenFuture = { showFuture = true }, onOpenTab = { tab = it }, onOpenInvest = { investKind = it; tab = Tab.INVEST },
                         request = homeRequest, onRequestDone = { homeRequest = null },
+                        onHide = { appVm.setHideAmounts(!settings.hideAmounts) }, onPepe = { q -> tab = Tab.PEPE; pepeAsk = q },
+                        quickActions = listOf(
+                            com.caudal.finanzas.ui.penny.QuickAction("Añadir", Icons.Filled.Add) { editing = Editing.Chooser },
+                            com.caudal.finanzas.ui.penny.QuickAction("Mover", Icons.Filled.SwapHoriz) {
+                                val from = accounts.firstOrNull { it.id == settings.cardAccountId } ?: accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK } ?: accounts.firstOrNull()
+                                editing = if (from == null || accounts.size < 2) Editing.Chooser else Editing.TransferForm(from.id)
+                            },
+                            com.caudal.finanzas.ui.penny.QuickAction("Dividir", Icons.AutoMirrored.Filled.CallSplit) { editing = Editing.SplitPick },
+                            com.caudal.finanzas.ui.penny.QuickAction("Cuentas", Icons.Filled.CreditCard) { tab = Tab.WEALTH },
+                        ),
                     )
+                    Tab.PEPE -> {
+                        val ctx = planning?.let { pl -> com.caudal.finanzas.domain.PepeBot.Ctx(pl.data, com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer), pl.goals.firstOrNull(), settings.userName, MoneyFormat(settings.currency, settings.hideAmounts)::format) }
+                        // Una pregunta que viene de Inicio se hace al llegar.
+                        LaunchedEffect(pepeAsk, ctx != null) {
+                            val q = pepeAsk ?: return@LaunchedEffect; if (ctx == null) return@LaunchedEffect
+                            pepeAsk = null
+                            if (q.isNotBlank()) vm.pepe.ask(q) { com.caudal.finanzas.domain.PepeBot.answer(it, ctx) }
+                            else com.caudal.finanzas.domain.PepeBot.tips(ctx).firstOrNull()?.let { tip -> if (vm.pepe.items.none { (it as? com.caudal.finanzas.pepe.PepeItem.Said)?.text == tip }) vm.pepe.say(tip) }
+                        }
+                        com.caudal.finanzas.ui.penny.AssistantScreen(
+                            vm.pepe, pepeConfig.hasKey, ctx, subscriptions, status,
+                            onReview = { review = true },
+                            onSaveGoal = { total, months ->
+                                vm.setGoal(null, "Ahorro a ${"%.1f".format(com.caudal.finanzas.ui.penny.ES, months / 12f).removeSuffix(",0")} años", total, java.time.LocalDate.now().plusMonths(months.toLong()))
+                                burst++; island = com.caudal.finanzas.ui.penny.IslandNote("Nuevo objetivo", total, "Guardado en Patrimonio")
+                            },
+                            onSetKey = { showSettings = true }, onHome = { tab = Tab.HOME },
+                        )
+                    }
                     Tab.WEALTH -> WealthScreen(vm, settings, args, onOpenInvest = { investKind = it; tab = Tab.INVEST }, onStartSetup = { appVm.setOnboardingDone(false) })
                     Tab.BUDGET -> BudgetScreen(vm, settings, args, onOpenFuture = { showFuture = true })
                     Tab.INVEST -> InvestmentsScreen(vm, args, investKind, settings.dayChanges, onKind = { investKind = it }, onOpenHolding = { openHolding = it })
@@ -446,9 +509,75 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                 }
                 }
 
-                BottomBar(tab, settings, onTab = { tab = it }, onAdd = { editing = Editing.Chooser }, modifier = Modifier.align(Alignment.BottomCenter))
+                androidx.compose.animation.AnimatedVisibility(
+                    tab != Tab.PEPE, Modifier.align(Alignment.BottomCenter),
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 }, exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 },
+                ) { BottomBar(tab, onTab = { tab = it }, onSearch = { overlay = Overlay.SEARCH }) }
+                if (tab == Tab.HOME || tab == Tab.PEPE) {
+                    val unread = com.caudal.finanzas.domain.Notices.parse(settings.noticesRaw).any { it.at > settings.noticesSeenAt }
+                    com.caudal.finanzas.ui.penny.TopCircles(status, unread, fade = tab == Tab.HOME, onMenu = { menu = true }, onBell = { vm.noticesSeen(); overlay = Overlay.INBOX })
+                }
             }
             }
+            }
+            if (behind > 0.01f) Box(Modifier.fillMaxSize().background((if (P.isDark) Color.Black else Color(0xFFD3DADD)).copy(alpha = 0.55f * behind)).then(if (review) Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { review = false } else Modifier))
+            val sheetTop = maxOf(status + 150.dp, screenH * 0.36f)
+            val spot = when {
+                review -> com.caudal.finanzas.ui.penny.CowSpot.REVIEW
+                island != null -> com.caudal.finanzas.ui.penny.CowSpot.ISLAND
+                screen == "tabs" && tab == Tab.HOME -> com.caudal.finanzas.ui.penny.CowSpot.HOME
+                screen == "tabs" && tab == Tab.PEPE -> com.caudal.finanzas.ui.penny.CowSpot.PEPE
+                else -> com.caudal.finanzas.ui.penny.CowSpot.AWAY
+            }
+            val cowMood = when (spot) {
+                com.caudal.finanzas.ui.penny.CowSpot.ISLAND -> com.caudal.finanzas.ui.screens.VacaMood.HAPPY
+                com.caudal.finanzas.ui.penny.CowSpot.PEPE -> if (vm.pepe.typing) com.caudal.finanzas.ui.screens.VacaMood.THINKING else com.caudal.finanzas.ui.screens.VacaMood.NEUTRAL
+                com.caudal.finanzas.ui.penny.CowSpot.REVIEW -> com.caudal.finanzas.ui.screens.VacaMood.THINKING
+                else -> stage.homeMood
+            }
+            com.caudal.finanzas.ui.penny.Island(island, status, onClose = { island = null }, modifier = Modifier.align(Alignment.TopCenter))
+            com.caudal.finanzas.ui.penny.TravellingCow(spot, cowMood, stage, status, sheetTop)
+            com.caudal.finanzas.ui.penny.ReviewSheet(
+                review, subscriptions, java.time.LocalDate.now(), sheetTop,
+                onRemove = { gone ->
+                    gone.forEach { vm.delete(it) }
+                    review = false; burst++
+                    island = com.caudal.finanzas.ui.penny.IslandNote(
+                        "Te ahorras al año", gone.sumOf { com.caudal.finanzas.domain.Bills.monthly(it) * 12 },
+                        if (gone.size == 1) "${gone.first().name}, fuera" else "${gone.size} suscripciones fuera", undo = { gone.forEach { vm.save(it) } },
+                    )
+                },
+                onEdit = { review = false; editing = Editing.BillForm(it) },
+                onAll = { review = false; tab = Tab.HOME; homeRequest = "subs" }, onClose = { review = false },
+            )
+            com.caudal.finanzas.ui.penny.CoinFlight(burst, status + 60.dp, onLanded = { stage.cheer(stageScope) })
+            if (menu) com.caudal.finanzas.ui.penny.MenuHub(
+                listOf(
+                    com.caudal.finanzas.ui.penny.MenuGroup("Tu dinero", listOf(
+                        com.caudal.finanzas.ui.penny.MenuEntry("Patrimonio", Icons.Filled.AccountBalanceWallet) { go { tab = Tab.WEALTH } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Inversión", Icons.AutoMirrored.Filled.ShowChart) { go { tab = Tab.INVEST } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Suscripciones", Icons.Filled.Autorenew) { go { tab = Tab.HOME; homeRequest = "subs" } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Próximos cobros", Icons.Filled.CalendarMonth) { go { showFuture = true } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Tu plan", Icons.Filled.TaskAlt) { go { overlay = Overlay.ACTIONS } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Tu futuro", Icons.Filled.Timeline) { go { overlay = Overlay.FORECAST } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Análisis", Icons.Filled.Insights) { go { overlay = Overlay.INSIGHTS } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("¿Me lo compro?", Icons.Filled.ShoppingCart) { go { overlay = Overlay.PURCHASE } },
+                    )),
+                    com.caudal.finanzas.ui.penny.MenuGroup("Tu vaca", listOf(
+                        com.caudal.finanzas.ui.penny.MenuEntry("El prado", Icons.Filled.Grass) { go { overlay = Overlay.PET } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Racha", Icons.Filled.LocalFireDepartment) { go { overlay = Overlay.STREAK } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Tienda", Icons.Filled.Storefront) { go { overlay = Overlay.MILK } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Aprende", Icons.Filled.School) { go { overlay = Overlay.LEARN } },
+                    )),
+                    com.caudal.finanzas.ui.penny.MenuGroup("Y además", listOf(
+                        com.caudal.finanzas.ui.penny.MenuEntry("Perfil", Icons.Filled.Person) { go { tab = Tab.PROFILE } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Noticias", Icons.Outlined.Newspaper) { go { overlay = Overlay.NEWS } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Tu semana", Icons.Filled.AutoStories) { go { overlay = Overlay.WEEK } },
+                        com.caudal.finanzas.ui.penny.MenuEntry("Ajustes", Icons.Filled.Settings) { go { showSettings = true } },
+                    )),
+                ),
+                onDismiss = { menu = false },
+            )
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp))
         }
@@ -517,6 +646,10 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                     onDelete = current?.let { c -> { vm.delete(c); close() } }, onDismiss = close,
                 )
             }
+            Editing.SplitPick -> com.caudal.finanzas.ui.penny.SplitPickSheet(
+                allExpenses.filter { x -> categories.none { it.id == x.categoryId && it.isSavings } }.sortedWith(compareByDescending<com.caudal.finanzas.data.Expense> { it.epochDay }.thenByDescending { it.createdAt }).take(12),
+                onPick = { editing = Editing.SplitForm(it) }, onDismiss = close,
+            )
             Editing.BankPlanForm -> BankPlanSheet(
                 accounts, planning?.bankPlan?.main?.id, planning?.bankPlan?.target?.id, settings.bankSavePct,
                 onSave = { m, t, pc -> vm.setBankPlan(m, t, pc); close() }, onDismiss = close,
@@ -624,90 +757,54 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
     }
 }
 
-/** Icono de cada pestaña: contorno si no está elegida, relleno si lo está (una sola familia, todos de 24). */
-private fun Tab.barIcon(selected: Boolean): ImageVector = when (this) {
-    Tab.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
-    Tab.WEALTH -> if (selected) Icons.Filled.AccountBalanceWallet else Icons.Outlined.AccountBalanceWallet
-    Tab.BUDGET -> if (selected) Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong
-    Tab.INVEST -> if (selected) Icons.AutoMirrored.Filled.ShowChart else Icons.AutoMirrored.Outlined.ShowChart
-    Tab.PROFILE -> Icons.Filled.Person
-}
-
-/**
- * Barra de abajo: una pieza sólida de tinta (como la tarjeta del banco) que flota sobre un degradado del fondo,
- * así lo que pasa por debajo se desvanece en vez de leerse a través. La pestaña elegida lleva una pastilla
- * de pasto que se desliza de una a otra con un muelle sin rebote.
- */
+/** Barra de cristal con tres pestañas y, aparte, el buscador. La pastilla gris viaja de una a otra. */
 @Composable
-private fun BottomBar(tab: Tab, settings: com.caudal.finanzas.data.Settings, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+private fun BottomBar(tab: Tab, onTab: (Tab) -> Unit, onSearch: () -> Unit, modifier: Modifier = Modifier) {
     val p = P
-    val dark = P.isDark
-    // Barra blanca flotante con la pestaña activa en un círculo negro (en oscuro, gris con lima).
-    val barColor = if (dark) Color(0xFF151517) else Color.White
-    val shape = RoundedCornerShape(32.dp)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val index = Tab.entries.indexOf(tab)
-    Box(
-        modifier.fillMaxWidth()
-            // Borde de desplazamiento: el contenido se funde con el fondo antes de llegar a la barra.
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to p.bg.copy(alpha = 0f), 0.45f to p.bg.copy(alpha = 0.92f), 1f to p.bg))
-            .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+    val index = BAR.indexOf(tab)
+    Row(
+        // El contenido se funde con el fondo antes de llegar a la barra.
+        modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to p.bg.copy(alpha = 0f), 0.6f to p.bg.copy(alpha = 0.85f), 1f to p.bg))
+            .navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.foundation.layout.BoxWithConstraints(
-            Modifier.fillMaxWidth().shadow(8.dp, shape, ambientColor = Color(0x33000000), spotColor = Color(0x33000000))
-                .clip(shape).background(barColor)
-                // En oscuro, un filo de luz separa la barra de las tarjetas que pasan por debajo.
-                .then(if (dark) Modifier.border(1.dp, Vaca.Leche.copy(alpha = 0.12f), shape) else Modifier)
-                .height(64.dp).padding(horizontal = 4.dp)
-                .selectableGroup(),
-        ) {
-            val itemWidth = maxWidth / Tab.entries.size
-            // Un solo indicador que viaja: deja claro de dónde vienes y a dónde vas.
-            val x by androidx.compose.animation.core.animateDpAsState(
-                itemWidth * index + (itemWidth - 56.dp) / 2,
-                androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
-                label = "indicador",
-            )
-            Box(Modifier.offset(x = x, y = 6.dp).size(width = 56.dp, height = 32.dp).clip(CircleShape).background(if (dark) Vaca.Prado.copy(alpha = 0.3f) else Vaca.Pasto))
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).widthIn(max = 420.dp).glass(CircleShape).height(62.dp).padding(5.dp).selectableGroup()) {
+            val w = maxWidth / BAR.size
+            val x by androidx.compose.animation.core.animateDpAsState(w * index.coerceAtLeast(0), androidx.compose.animation.core.spring(0.78f, 320f), label = "pastilla")
+            if (index >= 0) Box(Modifier.offset(x = x).size(w, 52.dp).clip(CircleShape).background(if (p.isDark) p.chip else Color(0xFFE5E5E5)))
             Row(Modifier.fillMaxSize()) {
-                Tab.entries.forEach { t ->
-                    BarItem(t, t == tab, settings, Modifier.weight(1f)) {
-                        if (t != tab) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                        onTab(t)
+                BAR.forEach { t ->
+                    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().pressScale(source, 0.9f)
+                            .selectable(selected = t == tab, interactionSource = source, indication = null, role = androidx.compose.ui.semantics.Role.Tab) {
+                                if (t != tab) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                onTab(t)
+                            }.semantics { contentDescription = t.barLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        when (t) {
+                            Tab.HOME -> Icon(Icons.Filled.Home, null, Modifier.size(26.dp), tint = p.ink)
+                            // Una cabecita negra con dos ojos: Pepe y la vaca.
+                            Tab.PEPE -> androidx.compose.foundation.Canvas(Modifier.size(28.dp, 24.dp)) {
+                                val u = size.width / 28f; val o = androidx.compose.ui.geometry.Offset(0f, 0f)
+                                drawOval(p.ink, androidx.compose.ui.geometry.Offset(0f, 5 * u), androidx.compose.ui.geometry.Size(9 * u, 6 * u)); drawOval(p.ink, androidx.compose.ui.geometry.Offset(19 * u, 5 * u), androidx.compose.ui.geometry.Size(9 * u, 6 * u))
+                                drawRoundRect(p.ink, androidx.compose.ui.geometry.Offset(4 * u, 1 * u) + o, androidx.compose.ui.geometry.Size(20 * u, 22 * u), androidx.compose.ui.geometry.CornerRadius(10 * u))
+                                val eye = androidx.compose.ui.geometry.Size(3.4f * u, 6 * u)
+                                drawOval(p.card, androidx.compose.ui.geometry.Offset(9 * u, 7 * u), eye); drawOval(p.card, androidx.compose.ui.geometry.Offset(15.6f * u, 7 * u), eye)
+                            }
+                            else -> androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
+                                val b = size.width / 24f
+                                listOf(9f, 15f, 21f).forEachIndexed { i, h -> drawRoundRect(p.ink, androidx.compose.ui.geometry.Offset((2 + i * 7.5f) * b, (22 - h) * b), androidx.compose.ui.geometry.Size(5 * b, h * b), androidx.compose.ui.geometry.CornerRadius(2.5f * b)) }
+                            }
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun BarItem(tab: Tab, selected: Boolean, settings: com.caudal.finanzas.data.Settings, modifier: Modifier, onClick: () -> Unit) {
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    // Al tocar, el icono se hunde un poco al momento: la barra responde al dedo, no al soltar.
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.92f else 1f, androidx.compose.animation.core.tween(120), label = "pulsar")
-    val dark = P.isDark
-    val idle = if (dark) Vaca.Leche.copy(alpha = 0.6f) else Color(0xFF8E8E93)
-    val tint by androidx.compose.animation.animateColorAsState(if (selected) (if (dark) Color.White else Vaca.Prado) else idle, androidx.compose.animation.core.tween(180), label = "icono")
-    Column(
-        modifier.fillMaxHeight()
-            .selectable(selected = selected, interactionSource = source, indication = null, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)
-            .semantics { contentDescription = tab.barLabel }
-            .padding(top = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(width = 56.dp, height = 32.dp).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
-            if (tab == Tab.PROFILE) Avatar(settings.userName, settings.avatarVersion, 24.dp, ring = if (selected) Vaca.Prado else null)
-            else Icon(tab.barIcon(selected), null, Modifier.size(24.dp), tint = tint)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            tab.barLabel, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, softWrap = false,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) (if (dark) Vaca.Leche else Vaca.Tinta) else idle,
-        )
+        Spacer(Modifier.width(12.dp))
+        com.caudal.finanzas.ui.penny.GlassCircle(Icons.Filled.Search, "Buscar", size = 62.dp, iconSize = 25.dp, onClick = onSearch)
     }
 }
 
@@ -729,6 +826,6 @@ private fun AchievementDialog(list: List<com.caudal.finanzas.domain.Achievement>
                 if (list.size > 4) Text("y ${list.size - 4} más en tu perfil", color = P.muted)
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("¡Genial!", color = P.gain, fontWeight = FontWeight.Bold) } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("¡Genial!", color = P.accent, fontWeight = FontWeight.Bold) } },
     )
 }

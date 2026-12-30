@@ -65,6 +65,13 @@ object SpendSearch {
         return SpendTopic(query.trim(), listOf(query.trim()))
     }
 
+    /** El tema que nombra una frase ("¿cuánto llevo en gasolina?"), si es uno de los conocidos. Las marcas sueltas no cuentan: "Repsol" es solo Repsol. */
+    fun topicIn(phrase: String): SpendTopic? {
+        val q = " " + Classifier.normalize(phrase) + " "
+        return TOPICS.firstOrNull { " " + Classifier.normalize(it.label) in q || it.label == "Gasolina" && FUEL.any { w -> " $w" in q } }
+    }
+    private val FUEL = listOf("gasolin", "gasoil", "diesel", "carburante", "combustible", "repost")
+
     fun of(d: FinanceData, t: SpendTopic): SpendSearchResult {
         val items = d.spending.filter { matches(it, t) }.sortedByDescending { it.epochDay }
         val m = YearMonth.from(d.today)

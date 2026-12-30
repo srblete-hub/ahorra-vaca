@@ -110,7 +110,7 @@ fun BillsList(bills: List<RecurringBill>, expenses: List<Expense>, categories: L
                         due == null -> Text("No toca este mes", style = MaterialTheme.typography.labelSmall, color = P.muted)
                         paid -> Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.CheckCircle, null, Modifier.size(12.dp), tint = P.gain)
-                            Text(" Pagado", style = MaterialTheme.typography.labelSmall, color = P.gain)
+                            Text(" Pagado", style = MaterialTheme.typography.labelSmall, color = P.accent)
                         }
                         else -> Box(
                             Modifier.padding(top = 2.dp).clip(CircleShape).background(P.brand).clickable { onPay(b) }.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -217,7 +217,7 @@ fun FutureScreen(vm: FinanceViewModel, onEdit: (Editing) -> Unit, onBack: () -> 
         item {
             SectionTitle("Gastos fijos") {
                 TextButton(onClick = { onEdit(Editing.BillForm(newBill(categories, accounts.firstOrNull()?.id))) }) {
-                    Icon(Icons.Filled.Add, null, tint = P.gain); Spacer(Modifier.width(4.dp)); Text("Añadir", color = P.gain)
+                    Icon(Icons.Filled.Add, null, tint = P.accent); Spacer(Modifier.width(4.dp)); Text("Añadir", color = P.accent)
                 }
             }
         }

@@ -106,7 +106,7 @@ fun LeaksCard(leaks: List<Leak>, onReview: (Leak) -> Unit) {
                     Text("al año", fontSize = 12.sp, color = P.muted)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("Revisar", fontSize = 14.sp, color = P.gain, modifier = Modifier.clip(CircleShape).clickable { onReview(l) }.padding(8.dp))
+                Text("Revisar", fontSize = 14.sp, color = P.accent, modifier = Modifier.clip(CircleShape).clickable { onReview(l) }.padding(8.dp))
             }
         }
     }
@@ -148,7 +148,7 @@ fun GoalsSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (goals.size == 1) "Tu objetivo" else "Tus objetivos, por prioridad", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-            TextButton(onClick = onAdd) { Icon(Icons.Filled.Add, null, tint = P.gain); Text(" Añadir", color = P.gain) }
+            TextButton(onClick = onAdd) { Icon(Icons.Filled.Add, null, tint = P.accent); Text(" Añadir", color = P.accent) }
         }
         goals.forEachIndexed { i, g ->
             if (goals.size > 1) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {

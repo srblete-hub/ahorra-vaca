@@ -67,6 +67,7 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            it.maxParallelForks = 2 // el recorrido por un lado y el resto por otro
             it.systemProperty("roborazzi.test.record", "true")
             it.systemProperty("screenshots.dir", rootProject.file("screenshots").absolutePath)
             // Robolectric no carga su librería nativa si la ruta del usuario tiene espacios:

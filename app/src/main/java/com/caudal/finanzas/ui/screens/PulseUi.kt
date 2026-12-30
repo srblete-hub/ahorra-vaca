@@ -48,11 +48,11 @@ import java.time.LocalDate
 import java.util.Locale
 
 private val es = Locale.forLanguageTag("es-ES")
-private val Bg = Color(0xFF2E6B3F)        // Prado
-private val Panel = Color(0xFF24573A)
-private val Track = Color(0xFF3F7A51)
-private val Optimal = Color(0xFFB9D3BF)
-private val Green = Color(0xFFBFE3C6)     // Pasto claro sobre prado
+private val Bg = Color(0xFF0B4F86)        // Azul profundo
+private val Panel = Color(0xFF093F6C)
+private val Track = Color(0xFF2F6FA3)
+private val Optimal = Color(0xFFB9D6EC)
+private val Green = Color(0xFFBFE3C6)     // verde claro sobre el azul
 private val Yellow = Color(0xFFE9B949)    // Heno
 private val Red = Color(0xFFF5A3B4)       // Ubre clara
 private val Teal = Color(0xFFDCEBD3)

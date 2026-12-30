@@ -255,7 +255,7 @@ fun ProfileScreen(vm: FinanceViewModel, appVm: AppViewModel, settings: Settings,
         // ---------- Amigos ----------
         item {
             SectionTitle("Amigos") {
-                if (social.signedIn) TextButton(onClick = socialVm::refresh) { Text("Actualizar", color = P.gain) }
+                if (social.signedIn) TextButton(onClick = socialVm::refresh) { Text("Actualizar", color = P.accent) }
             }
         }
         item {
@@ -320,11 +320,8 @@ private fun MemberCard(level: Int, name: String, missing: Int?, since: java.time
             // Tinta con manchas, como la tarjeta del banco: es la tarjeta de socio de la vaca.
             .background(com.caudal.finanzas.ui.Vaca.Tinta),
     ) {
-        com.caudal.finanzas.ui.Spots(Modifier.matchParentSize())
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(com.caudal.finanzas.R.drawable.ic_launcher_foreground), null,
-            Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp).size(128.dp),
-        )
+        com.caudal.finanzas.ui.Spots(Modifier.matchParentSize(), tone = Color(0xFF24272F))
+        VacaCharacter(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp).width(136.dp), VacaMood.HAPPY)
         Column(Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(com.caudal.finanzas.ui.Vaca.Pasto), contentAlignment = Alignment.Center) {
@@ -374,23 +371,23 @@ private fun StreakCard(s: com.caudal.finanzas.domain.SpendStreak) {
         Column(Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text("Racha actual", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = com.caudal.finanzas.ui.Vaca.Tinta.copy(alpha = 0.85f))
+                    Text("Racha actual", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = P.ink.copy(alpha = 0.85f))
                     Row(verticalAlignment = Alignment.Bottom) {
                         Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(48.dp).padding(bottom = 8.dp), tint = com.caudal.finanzas.ui.Vaca.UbreFuerte)
-                        Text("${s.current}", fontSize = 72.sp, lineHeight = 72.sp, fontWeight = FontWeight.ExtraBold, color = com.caudal.finanzas.ui.Vaca.Tinta)
-                        Text(if (s.current == 1) " día" else " días", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Tinta, modifier = Modifier.padding(bottom = 12.dp))
+                        Text("${s.current}", fontSize = 72.sp, lineHeight = 72.sp, fontWeight = FontWeight.ExtraBold, color = P.ink)
+                        Text(if (s.current == 1) " día" else " días", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = P.ink, modifier = Modifier.padding(bottom = 12.dp))
                     }
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Leche.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text("Récord ${s.record}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Tinta)
+                        Text("Récord ${s.record}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
                     }
                     Row(
                         Modifier.clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Leche.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Filled.Eco, null, Modifier.size(16.dp), tint = com.caudal.finanzas.ui.Vaca.Tinta)
-                        Text(" ×${s.noSpendThisMonth}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Tinta)
+                        Icon(Icons.Filled.Eco, null, Modifier.size(16.dp), tint = P.ink)
+                        Text(" ×${s.noSpendThisMonth}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
                     }
                 }
             }
@@ -401,18 +398,18 @@ private fun StreakCard(s: com.caudal.finanzas.domain.SpendStreak) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
                             Modifier.size(40.dp).clip(CircleShape)
-                                .background(when (m) { com.caudal.finanzas.domain.DayMark.FUTURE -> Color.Transparent; com.caudal.finanzas.domain.DayMark.OVER -> com.caudal.finanzas.ui.Vaca.Tinta.copy(alpha = 0.08f); else -> com.caudal.finanzas.ui.Vaca.UbreFuerte })
+                                .background(when (m) { com.caudal.finanzas.domain.DayMark.FUTURE -> Color.Transparent; com.caudal.finanzas.domain.DayMark.OVER -> P.ink.copy(alpha = 0.08f); else -> com.caudal.finanzas.ui.Vaca.UbreFuerte })
                                 .border(2.dp, com.caudal.finanzas.ui.Vaca.UbreFuerte.copy(alpha = if (m == com.caudal.finanzas.domain.DayMark.FUTURE) 0.35f else 0f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             when (m) {
                                 com.caudal.finanzas.domain.DayMark.OK -> Icon(Icons.Filled.Check, null, Modifier.size(24.dp), tint = com.caudal.finanzas.ui.Vaca.Leche)
                                 com.caudal.finanzas.domain.DayMark.NO_SPEND -> Icon(Icons.Filled.Eco, null, Modifier.size(24.dp), tint = com.caudal.finanzas.ui.Vaca.Leche)
-                                com.caudal.finanzas.domain.DayMark.OVER -> Icon(Icons.Filled.Close, null, Modifier.size(16.dp), tint = com.caudal.finanzas.ui.Vaca.Tinta)
+                                com.caudal.finanzas.domain.DayMark.OVER -> Icon(Icons.Filled.Close, null, Modifier.size(16.dp), tint = P.ink)
                                 else -> {}
                             }
                         }
-                        Text(names[i], fontSize = 14.sp, color = com.caudal.finanzas.ui.Vaca.Tinta, modifier = Modifier.padding(top = 4.dp))
+                        Text(names[i], fontSize = 14.sp, color = P.ink, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
@@ -423,15 +420,15 @@ private fun StreakCard(s: com.caudal.finanzas.domain.SpendStreak) {
                     com.caudal.finanzas.domain.DayMark.OK -> "Hoy: ${money.format(s.spentToday)} de ${money.format(s.allowance)}, dentro de lo tuyo"
                     else -> "Hoy te has pasado: la racha vuelve a empezar mañana"
                 },
-                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Tinta,
+                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink,
             )
             s.nextGoal?.let { g ->
                 Text(
                     "${g - s.current} ${if (g - s.current == 1) "día" else "días"} para tu racha de ${if (g == 30) "1 mes" else "$g días"}.",
-                    fontSize = 14.sp, color = com.caudal.finanzas.ui.Vaca.Tinta.copy(alpha = 0.85f), modifier = Modifier.padding(top = 8.dp),
+                    fontSize = 14.sp, color = P.ink.copy(alpha = 0.85f), modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            Text("Cuenta los días que gastas lo que te toca o menos; el alquiler y los fijos no cuentan.", fontSize = 12.sp, color = com.caudal.finanzas.ui.Vaca.Tinta.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp))
+            Text("Cuenta los días que gastas lo que te toca o menos; el alquiler y los fijos no cuentan.", fontSize = 12.sp, color = P.ink.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

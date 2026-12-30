@@ -9,6 +9,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +48,10 @@ data class Palette(
     val glass: Color = Color.Transparent,
     /** Brillo suave arriba a la izquierda del fondo. */
     val glow: Color = Color.Transparent,
+    /** Tarjetas que flotan con una sombra ancha y suave, sin borde. */
+    val floating: Boolean = false,
+    /** Titulares en serif y etiquetas de máquina en mayúsculas. */
+    val serif: Boolean = false,
 )
 
 // Estilo neutro tipo iOS: grises limpios, tarjetas con borde fino y color solo en los datos.
@@ -115,9 +120,18 @@ val OriginPalette = Palette(
     cardBorder = Color(0xFF26262B),
     glass = Color(0xF0151517),
     glow = Color(0xFF0A0A0B),
+    serif = true,
 )
 
-val LocalPalette = staticCompositionLocalOf { OriginPalette }
+/** El estilo de la app: cielo azul, tarjetas blancas que flotan, tinta casi negra y un solo azul. */
+val SkyPalette = Palette(
+    bg = Color(0xFFFDFDFD), card = Color(0xFFFFFFFF), ink = Color(0xFF0B0D11), muted = Color(0xFF6B6E78), line = Color(0xFFECEEF2), chip = Color(0xFFEEF0F4),
+    brand = Color(0xFF0B0D11), onBrand = Color(0xFFFFFFFF), accent = Color(0xFF007ACC), mint = Color(0xFFFFFFFF), mintDeep = Color(0xFFEEF0F4),
+    gain = Color(0xFF13874B), loss = Color(0xFFD02F63), debt = Color(0xFFB26A00), isDark = false,
+    glass = Color(0xE6FFFFFF), glow = Color(0xFFFDFDFD), floating = true,
+)
+
+val LocalPalette = staticCompositionLocalOf { SkyPalette }
 
 /** Atajo: `P.card`, `P.ink`… dentro de cualquier composable. */
 val P: Palette
@@ -125,8 +139,8 @@ val P: Palette
 
 /** Colores fijos por tipo de patrimonio y por categoría. */
 val SeriesColors = listOf(
-    Color(0xFF4F8CFF), Color(0xFFFF8FA3), Color(0xFFF5C542), Color(0xFF3CCB7F),
-    Color(0xFF8AB4FF), Color(0xFFFF9F5A), Color(0xFFB59CFF), Color(0xFF2EC4C4),
+    Color(0xFF0091EB), Color(0xFFDE4376), Color(0xFFE9A800), Color(0xFF17A35B),
+    Color(0xFF57CDFB), Color(0xFFF2803B), Color(0xFF7F81E5), Color(0xFF1FAFB0),
 )
 
 // Compatibilidad con código que usa estos nombres.
@@ -152,7 +166,7 @@ val InterFamily = BrandFamily
  * Titulares en serif con cursiva para resaltar (Instrument Serif, libre, OFL). Solo tiene un grosor:
  * se declara para todos para que Android no la "engorde" a la fuerza.
  */
-val SerifDisplay: FontFamily = FontFamily(
+private val InstrumentSerif: FontFamily = FontFamily(
     listOf(400, 500, 600, 700, 800, 900).flatMap { w ->
         listOf(
             Font(R.font.instrument_serif, FontWeight(w), FontStyle.Normal),
@@ -161,16 +175,19 @@ val SerifDisplay: FontFamily = FontFamily(
     },
 )
 
-private val AppTypography = Typography().run {
+/** La letra de los titulares: Inter apretada, o serif en el estilo Medianoche. */
+val SerifDisplay: FontFamily @Composable get() = if (P.serif) InstrumentSerif else InterFamily
+
+private fun typography(serif: Boolean) = Typography().run {
     // Inter sin el espaciado extra de Material (las referencias llevan la letra más junta).
-    fun TextStyle.sans() = copy(fontFamily = InterFamily, letterSpacing = (-0.1).sp)
-    fun TextStyle.serif() = copy(fontFamily = SerifDisplay, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp)
+    fun TextStyle.sans() = copy(fontFamily = InterFamily, letterSpacing = (-0.2).sp)
+    fun TextStyle.serif() = if (serif) copy(fontFamily = InstrumentSerif, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp) else copy(fontFamily = InterFamily, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
     copy(
         displayLarge = displayLarge.serif(),
         displayMedium = displayMedium.serif(),
         displaySmall = displaySmall.serif(),
         headlineLarge = headlineLarge.serif(),
-        headlineMedium = headlineMedium.serif().copy(fontSize = 40.sp, lineHeight = 44.sp),
+        headlineMedium = headlineMedium.serif().copy(fontSize = if (serif) 40.sp else 34.sp, lineHeight = if (serif) 44.sp else 40.sp),
         headlineSmall = headlineSmall.sans().copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
         titleLarge = titleLarge.sans().copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
         titleMedium = titleMedium.sans().copy(fontWeight = FontWeight.SemiBold),
@@ -184,8 +201,9 @@ private val AppTypography = Typography().run {
     )
 }
 
-// Etiqueta pequeña encima de un dato, como en Origin: letra de máquina, en mayúsculas y espaciada.
-val OverlineStyle = TextStyle(fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp)
+/** Etiqueta pequeña encima de un dato: Inter normal, o letra de máquina espaciada en Medianoche. */
+val OverlineStyle: TextStyle @Composable get() = if (P.serif) TextStyle(fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp)
+    else TextStyle(fontFamily = InterFamily, fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.1).sp)
 
 // Estilos que se canjean con leche (ids de `Shop`).
 private val PradoPalette = LightPalette.copy(
@@ -204,16 +222,17 @@ private val LimonPalette = LightPalette.copy(
 
 @Composable
 fun CaudalTheme(style: String = com.caudal.finanzas.domain.Shop.DEFAULT_STYLE, content: @Composable () -> Unit) {
-    // Por defecto, el oscuro tipo Origin. Los claros se eligen en la tienda de leche (en claro con el móvil en claro).
+    // Por defecto, el claro del cielo, también con el móvil en oscuro. Los demás se eligen en la tienda de leche.
     val dark = isSystemInDarkTheme()
     val p = when (style) {
-        com.caudal.finanzas.domain.Shop.DEFAULT_STYLE -> OriginPalette
+        com.caudal.finanzas.domain.Shop.DEFAULT_STYLE -> SkyPalette
+        "style_origin" -> OriginPalette
         "style_noche" -> DarkPalette
         "style_lavanda" -> if (dark) OriginPalette else LightPalette
         "style_prado" -> if (dark) OriginPalette else PradoPalette
         "style_chicle" -> if (dark) OriginPalette else ChiclePalette
         "style_limon" -> if (dark) OriginPalette else LimonPalette
-        else -> OriginPalette
+        else -> SkyPalette
     }
     val scheme = (if (p.isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.brand,
@@ -238,10 +257,18 @@ fun CaudalTheme(style: String = com.caudal.finanzas.domain.Shop.DEFAULT_STYLE, c
         outlineVariant = p.line,
         error = p.loss,
     )
+    Vaca.dark = p.isDark
+    // Iconos de la barra de estado oscuros en los estilos claros, aunque el móvil esté en modo oscuro.
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !p.isDark; isAppearanceLightNavigationBars = !p.isDark }
+        }
+    }
     CompositionLocalProvider(LocalPalette provides p) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = AppTypography,
+            typography = remember(p.serif) { typography(p.serif) },
             shapes = Shapes(
                 extraSmall = RoundedCornerShape(8.dp),
                 small = RoundedCornerShape(12.dp),

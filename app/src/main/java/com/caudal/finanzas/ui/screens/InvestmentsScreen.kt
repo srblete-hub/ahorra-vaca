@@ -574,7 +574,7 @@ fun HoldingDetailScreen(vm: FinanceViewModel, key: String, dayChanges: Map<Strin
                                 Text(m.exchange, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.ink)
                                 Text(m.pair + if (m.trusted) " · confianza alta" else "", fontSize = 12.sp, color = if (m.trusted) P.gain else P.muted)
                             }
-                            if (m.url != null) Text("Abrir ›", fontSize = 14.sp, color = P.gain)
+                            if (m.url != null) Text("Abrir ›", fontSize = 14.sp, color = P.accent)
                         }
                     }
                 }
@@ -741,7 +741,7 @@ private fun BuzzSheet(vm: FinanceViewModel, onOpenCoin: (com.caudal.finanzas.dom
                         }
                     }
                 }
-                androidx.compose.material3.TextButton(onClick = { vm.loadBuzz(force = true) }) { Text(if (loading) "Actualizando…" else "Actualizar", color = P.gain) }
+                androidx.compose.material3.TextButton(onClick = { vm.loadBuzz(force = true) }) { Text(if (loading) "Actualizando…" else "Actualizar", color = P.accent) }
             }
         }
         Text(

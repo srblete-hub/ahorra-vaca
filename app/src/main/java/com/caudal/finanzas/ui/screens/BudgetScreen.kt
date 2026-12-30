@@ -243,7 +243,8 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
                     height = 12.dp,
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Legend("Sin gastar", P.gain); Legend("Apartado", SeriesColors[1]); Legend("Gastado", P.loss); if (fixedMonth > 0) Legend("Fijos", Color(0xFF8E8E93))
                 }
                 Spacer(Modifier.height(12.dp))
@@ -355,7 +356,7 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
         item {
             SectionTitle("Tus ingresos") {
                 TextButton(onClick = { args.onEdit(Editing.IncomeSourceForm(newIncomeSource())) }) {
-                    Icon(Icons.Filled.Add, null, tint = P.gain); Spacer(Modifier.width(4.dp)); Text("Añadir", color = P.gain)
+                    Icon(Icons.Filled.Add, null, tint = P.accent); Spacer(Modifier.width(4.dp)); Text("Añadir", color = P.accent)
                 }
             }
         }
@@ -379,7 +380,7 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
         item {
             SectionTitle("Gastos fijos") {
                 TextButton(onClick = { args.onEdit(Editing.BillForm(com.caudal.finanzas.ui.newBill(categories, settings.cardAccountId.takeIf { it > 0 }))) }) {
-                    Icon(Icons.Filled.Add, null, tint = P.gain); Spacer(Modifier.width(4.dp)); Text("Añadir", color = P.gain)
+                    Icon(Icons.Filled.Add, null, tint = P.accent); Spacer(Modifier.width(4.dp)); Text("Añadir", color = P.accent)
                 }
             }
         }
@@ -392,7 +393,7 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BillsList(bills, allExpenses, categories, accounts, args.onEdit, vm::payBill)
-                    TextButton(onClick = onOpenFuture) { Text("Ver tu futuro día a día →", color = P.gain) }
+                    TextButton(onClick = onOpenFuture) { Text("Ver tu futuro día a día →", color = P.accent) }
                 }
             }
         }
@@ -400,7 +401,7 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
         // ---------- Reparto ----------
         item {
             SectionTitle("Reparto") {
-                TextButton(onClick = { args.onEdit(Editing.Categories) }) { Text("Editar nombres", color = P.gain) }
+                TextButton(onClick = { args.onEdit(Editing.Categories) }) { Text("Editar nombres", color = P.accent) }
             }
         }
         if (mainSavings != null) {
@@ -461,7 +462,7 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
 
         item {
             SectionTitle(tagFilter?.let { "Pagos · ${it.label}" } ?: "Pagos del mes") {
-                if (tagFilter != null) TextButton(onClick = { tagFilter = null }) { Text("Ver todos", color = P.gain) }
+                if (tagFilter != null) TextButton(onClick = { tagFilter = null }) { Text("Ver todos", color = P.accent) }
             }
         }
         item {

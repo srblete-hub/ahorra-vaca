@@ -82,6 +82,28 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
 
+    // ---------- Pepe por API (solo con la clave que pone Pablo en Ajustes) ----------
+    val pepeKey = com.caudal.finanzas.pepe.PepeKey(app)
+    val pepeApi = com.caudal.finanzas.pepe.PepeApi { pepeKey.load() }
+    private val euros: (Double) -> String = { String.format(java.util.Locale.forLanguageTag("es-ES"), "%,.2f €", it) }
+    val pepe by lazy {
+        com.caudal.finanzas.pepe.PepeSession(
+            viewModelScope, pepeKey, pepeApi,
+            com.caudal.finanzas.pepe.FinanceTools(
+                dao, { prefs.settings.value.hiddenIds }, { prefs.settings.value.cardAccountId.takeIf { it > 0 } },
+                { com.caudal.finanzas.domain.Budgeting.parseLimits(prefs.settings.value.tagLimitsRaw)[it] }, { t, l -> setTagLimit(t, l) }, euros,
+            ),
+            numbers = {
+                val p = planning.value
+                if (p == null) "Los datos aún se están cargando." else {
+                    val m = YearMonth.now()
+                    val expected = IncomeMath.forMonth(incomeSources.value, incomes.value, m).sources.filter { !it.isReceived && it.amount > 0 }.map { "${it.source.name} ${if (it.isEstimate) "~" else ""}${euros(it.amount)} el día ${it.source.dayFrom}" }
+                    com.caudal.finanzas.domain.Pepe.numbers(p.data, p.bankPlan, p.budget, p.goals.firstOrNull(), expected, euros)
+                }
+            },
+        )
+    }
+
     fun shiftMonth(by: Long) { _month.value = _month.value.plusMonths(by) }
     fun showCurrentMonth() { _month.value = YearMonth.now() }
 
@@ -700,6 +722,7 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
     fun setForecastB(events: List<com.caudal.finanzas.domain.LifeEvent>) = prefs.setForecastB(com.caudal.finanzas.domain.LifeEvent.encodeAll(events))
     fun setFontScale(v: Float) = prefs.setFontScale(v)
     fun clearNotices() = prefs.clearNotices()
+    fun noticesSeen() = prefs.setNoticesSeen(System.currentTimeMillis())
     fun completeLesson(l: com.caudal.finanzas.domain.Lesson) {
         if (l.id in prefs.settings.value.lessonsDone) return
         prefs.addLesson(l.id)

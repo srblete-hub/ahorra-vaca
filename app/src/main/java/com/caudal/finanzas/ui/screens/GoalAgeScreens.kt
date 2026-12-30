@@ -117,7 +117,7 @@ fun GoalCard(g: GoalStatus?, onEdit: () -> Unit, onApplyPct: ((Double) -> Unit)?
                 Text(g.goal.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
                 Text("${money.format(g.goal.target)} · para ${g.goal.deadline.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy", es))}", fontSize = 14.sp, color = P.muted)
             }
-            Text("Editar", fontSize = 14.sp, color = P.gain, modifier = Modifier.clip(CircleShape).clickable(onClick = onEdit).padding(8.dp))
+            Text("Editar", fontSize = 14.sp, color = P.accent, modifier = Modifier.clip(CircleShape).clickable(onClick = onEdit).padding(8.dp))
         }
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.Bottom) {

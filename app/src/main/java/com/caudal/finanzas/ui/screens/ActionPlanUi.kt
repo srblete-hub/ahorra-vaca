@@ -182,7 +182,7 @@ fun ActionPlanScreen(
                         val st = states[a.id]
                         if (st == null || st == "doing") {
                             if (st == null) Text("En marcha", fontSize = 15.sp, color = P.muted, modifier = Modifier.clip(CircleShape).pressable(0.97f) { onState(a.id, "doing") }.padding(vertical = 4.dp))
-                            Text("Hecha", fontSize = 15.sp, color = P.gain, modifier = Modifier.clip(CircleShape).pressable(0.97f) { onState(a.id, "done") }.padding(vertical = 4.dp))
+                            Text("Hecha", fontSize = 15.sp, color = P.accent, modifier = Modifier.clip(CircleShape).pressable(0.97f) { onState(a.id, "done") }.padding(vertical = 4.dp))
                             Text("Descartar", fontSize = 15.sp, color = P.muted, modifier = Modifier.clip(CircleShape).pressable(0.97f) { onState(a.id, "dismissed") }.padding(vertical = 4.dp))
                         } else Text("Volver a la lista", fontSize = 15.sp, color = Vaca.Prado, modifier = Modifier.clip(CircleShape).pressable(0.97f) { onState(a.id, null) }.padding(vertical = 4.dp))
                     }

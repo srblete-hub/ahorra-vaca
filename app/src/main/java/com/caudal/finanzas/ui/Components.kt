@@ -142,7 +142,7 @@ fun Amount(
 
 @Composable
 fun Overline(text: String, modifier: Modifier = Modifier, color: Color = P.muted) {
-    Text(text.uppercase(java.util.Locale.forLanguageTag("es-ES")), modifier = modifier, style = OverlineStyle, color = color)
+    Text(if (P.serif) text.uppercase(java.util.Locale.forLanguageTag("es-ES")) else text, modifier = modifier, style = OverlineStyle, color = color)
 }
 
 @Composable
@@ -161,15 +161,19 @@ fun ScreenTitle(title: String, subtitle: String? = null, modifier: Modifier = Mo
 @Composable
 fun SectionTitle(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Como en Origin: etiqueta de sección en letra de máquina, mayúsculas y espaciada.
-        Text(title.uppercase(java.util.Locale.forLanguageTag("es-ES")), Modifier.weight(1f), style = OverlineStyle.copy(fontSize = 12.sp), color = P.muted)
+        if (P.serif) Text(title.uppercase(java.util.Locale.forLanguageTag("es-ES")), Modifier.weight(1f), style = OverlineStyle.copy(fontSize = 12.sp), color = P.muted)
+        else Text(title, Modifier.weight(1f), fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp, color = P.ink)
         action?.invoke()
     }
 }
 
 // ---------- Superficies ----------
 
-private val CardShape = RoundedCornerShape(24.dp)
+private val CardShape = RoundedCornerShape(30.dp)
+
+/** La sombra ancha y suave de las tarjetas que flotan (solo en el estilo Cielo). */
+fun Modifier.floatShadow(p: Palette, shape: androidx.compose.ui.graphics.Shape, elevation: Dp = 14.dp): Modifier =
+    if (p.floating) shadow(elevation, shape, clip = false, ambientColor = Color(0x1F2B4A73), spotColor = Color(0x2E2B4A73)) else this
 
 /** Tarjeta blanca con sombra suave. */
 @Composable
@@ -186,7 +190,7 @@ fun MCard(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.pressScale(source) else Modifier)
-            // Plana, sin sombra: blanco sobre gris claro basta para separar.
+            .then(if (color.alpha == 1f) Modifier.floatShadow(p, CardShape) else Modifier)
             .clip(CardShape)
             .background(color)
             .border(1.dp, p.cardBorder, CardShape)
@@ -219,13 +223,21 @@ fun Modifier.appBackground(p: Palette): Modifier = this
     .background(p.bg)
     .background(Brush.radialGradient(listOf(p.glow.copy(alpha = if (p.isDark) 0.75f else 0.7f), Color.Transparent), center = Offset(0f, 0f), radius = 2200f))
 
+/** Cristal: translúcido, con un filo de luz arriba y sombra suave. Funciona igual en todos los Android. */
+@Composable
+fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape, tint: Color = P.glass): Modifier {
+    val p = P
+    return floatShadow(p, shape, 10.dp).clip(shape).background(tint)
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (p.isDark) 0.08f else 0.5f), Color.Transparent)))
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (p.isDark) 0.22f else 0.95f), Color.White.copy(alpha = if (p.isDark) 0.06f else 0.35f))), shape)
+}
+
 /** Botones de la cabecera agrupados en una sola píldora de cristal. */
 @Composable
 fun HeaderPill(content: @Composable RowScope.() -> Unit) {
     val p = P
     Row(
-        // Cápsula de cristal (como Origin): se ve el cielo o el fondo a través.
-        Modifier.clip(CircleShape).background(p.ink.copy(alpha = 0.08f)).border(1.dp, p.ink.copy(alpha = 0.16f), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.glass(CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         content = content,
@@ -332,7 +344,21 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
 @Composable
 fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val p = P
-    // Pestañas en píldora con contorno (como Origin): la elegida, rellena.
+    // Cielo: carril gris y la elegida en blanco, flotando.
+    if (p.floating) {
+        Row(modifier.fillMaxWidth().clip(CircleShape).background(p.chip).padding(4.dp)) {
+            options.forEach { o ->
+                val on = o == selected
+                Box(
+                    Modifier.weight(1f).then(if (on) Modifier.shadow(6.dp, CircleShape, ambientColor = Color(0x1F2B4A73), spotColor = Color(0x2E2B4A73)) else Modifier)
+                        .clip(CircleShape).background(if (on) p.card else Color.Transparent).clickable { onSelect(o) }.padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(label(o), fontSize = 15.sp, letterSpacing = (-0.2).sp, maxLines = 1, color = if (on) p.ink else p.muted, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium) }
+            }
+        }
+        return
+    }
+    // Medianoche y los demás: píldoras con contorno, la elegida rellena.
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o ->
             val on = o == selected
@@ -393,7 +419,7 @@ fun Avatar(name: String, version: Long, size: Dp, modifier: Modifier = Modifier,
     if (bitmap != null) {
         androidx.compose.foundation.Image(bitmap = bitmap, contentDescription = "Foto de perfil", modifier = base, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
     } else {
-        Box(base.background(P.gain), contentAlignment = Alignment.Center) {
+        Box(base.background(Vaca.Prado), contentAlignment = Alignment.Center) {
             Text(name.ifBlank { "?" }.take(1).uppercase(Spanish), color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.ExtraBold)
         }
     }
@@ -549,7 +575,7 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 // ---------- Formularios ----------
 
 @Composable
-private fun fieldColors() = TextFieldDefaults.colors(
+internal fun fieldColors() = TextFieldDefaults.colors(
     focusedContainerColor = P.chip,
     unfocusedContainerColor = P.chip,
     disabledContainerColor = P.chip,
@@ -558,7 +584,7 @@ private fun fieldColors() = TextFieldDefaults.colors(
     disabledIndicatorColor = Color.Transparent,
     focusedLabelColor = P.muted,
     unfocusedLabelColor = P.muted,
-    cursorColor = P.gain,
+    cursorColor = P.accent,
 )
 
 @Composable

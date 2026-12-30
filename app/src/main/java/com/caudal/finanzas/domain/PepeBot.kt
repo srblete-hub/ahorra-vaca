@@ -84,6 +84,8 @@ object PepeBot {
             ).random(c.rnd)
             has("consejo", "recomienda", "recomiendas", "que me dices", "alguna idea", "sorprendeme") -> tips(c).randomOrNull(c.rnd) ?: vary(c, "save", howMuchToSave(c))
             amount != null && has("puedo", "permitir", "compro", "comprar", "gastarme", "me gasto", "capricho") -> canAfford(amount, question, c)
+            // Un tema concreto (gasolina, cine, parking…): por las marcas, no por toda la categoría.
+            has("cuanto", "gast", "llevo") && SpendSearch.topicIn(q)?.takeIf { it.tag == null } != null -> topicSpend(SpendSearch.topicIn(q)!!, c)
             has("queda hoy", "quedan hoy", "gastar hoy", "hoy puedo", "para hoy", "llevo hoy", "gastado hoy") -> vary(c, "today", today(c))
             has("ayer") -> vary(c, "today", yesterday(c))
             has("esta semana", "la semana", "semanal") -> vary(c, "month", week(c))
@@ -134,6 +136,14 @@ object PepeBot {
     }
 
     // ---------- Respuestas ----------
+
+    private fun topicSpend(t: SpendTopic, c: Ctx): String {
+        val r = SpendSearch.of(c.d, t); val f = c.fmt; val name = t.label.lowercase(ES); val m = YearMonth.from(c.d.today)
+        val n = r.items.count { YearMonth.from(java.time.LocalDate.ofEpochDay(it.epochDay)) == m }
+        val before = r.perMonth[r.perMonth.lastIndex - 1].second
+        val now = if (n == 0) "Este mes no has gastado nada en $name." else "Este mes llevas ${f(r.thisMonth)} en $name, en $n ${if (n == 1) "pago" else "pagos"}."
+        return now + (if (before > 0) " El mes pasado fueron ${f(before)}." else "") + (r.last?.takeIf { n > 0 }?.let { " El último: ${Merchants.clean(it.note).ifBlank { "sin nombre" }}, ${f(it.amount)}." } ?: "")
+    }
 
     private fun yesterday(c: Ctx): String {
         val d = c.d; val f = c.fmt

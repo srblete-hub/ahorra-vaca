@@ -72,6 +72,7 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import com.caudal.finanzas.ui.AccountLogo
 import com.caudal.finanzas.ui.AmountTrailing
 import com.caudal.finanzas.ui.AnimatedAmount
@@ -188,6 +189,10 @@ fun HomeScreen(
     /** Desde un atajo del icono: "pepe" abre el chat, "subs" las suscripciones. */
     request: String? = null,
     onRequestDone: () -> Unit = {},
+    onHide: () -> Unit = {},
+    /** Abre a Pepe con una pregunta (vacía = lo que él quiera contar). */
+    onPepe: (String) -> Unit = {},
+    quickActions: List<com.caudal.finanzas.ui.penny.QuickAction> = emptyList(),
 ) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val expenses by vm.monthExpenses.collectAsStateWithLifecycle()
@@ -206,7 +211,6 @@ fun HomeScreen(
     var filterMenu by remember { mutableStateOf(false) }
     var pulseInfo by remember { mutableStateOf<String?>(null) }
     var buyCheck by remember { mutableStateOf<com.caudal.finanzas.domain.BuyCheck?>(null) }
-    var pepeAsk by remember { mutableStateOf<String?>(null) }
     var subsOpen by remember { mutableStateOf(false) }
     var searchFor by remember { mutableStateOf<String?>(null) }
 
@@ -219,11 +223,10 @@ fun HomeScreen(
     }
     LaunchedEffect(request, planning != null) {
         if (planning == null) return@LaunchedEffect
-        when (request) { "pepe" -> pepeAsk = ""; "subs" -> subsOpen = true; else -> return@LaunchedEffect }
+        when (request) { "subs" -> subsOpen = true; else -> return@LaunchedEffect }
         onRequestDone()
     }
 
-    val greeting = "Hola"
     val savingsIds = categories.filter { it.isSavings }.map { it.id }.toSet()
     val spent = expenses.filter { it.categoryId !in savingsIds }.sumOf { it.amount }
     val income = monthIncome.total
@@ -248,10 +251,12 @@ fun HomeScreen(
     // La selección para sumar es la misma que en Movimientos; al entrar en Inicio se empieza de cero.
     LaunchedEffect(Unit) { MoveSelection.clear() }
     Box(Modifier.fillMaxSize()) {
-    // El cielo de arriba (como Origin): se queda quieto y el contenido pasa por encima.
-    SkyBackdrop(Modifier.fillMaxWidth().height(620.dp))
+    // El cielo y la vaca suben con la lista: los dos leen este desplazamiento al dibujar.
+    val stage = com.caudal.finanzas.ui.penny.LocalMascot.current
+    val scrolled = remember(listState) { { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 20_000f } }
+    androidx.compose.runtime.SideEffect { stage.homeScroll = scrolled }
+    com.caudal.finanzas.ui.penny.SkyBackdrop(Modifier.graphicsLayer { translationY = -scrolled() })
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = args.contentPadding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { HomeTopBar { args.headerActions() } }
         // Racha de hoy: la cara de la vaca y la frase dependen de cómo vas.
         val streak = p?.let { pl ->
             val allowance = pl.budget?.base?.takeIf { it > 0 }?.let { it / YearMonth.now().lengthOfMonth() } ?: pl.safe.perDay
@@ -261,9 +266,21 @@ fun HomeScreen(
         val mood = moodFor(com.caudal.finanzas.domain.VacaPet.state(settings.petHealth), streak?.today == com.caudal.finanzas.domain.DayMark.OVER)
         // Racha = días seguidos entrando a la app.
         val visits = com.caudal.finanzas.domain.Visits.of(com.caudal.finanzas.domain.Visits.parse(settings.visitsRaw), LocalDate.now().toEpochDay())
-        item {
-            // Una frase distinta cada día.
-            Box(Modifier.padding(top = 8.dp)) { HomeGreeting(greeting, settings.userName, settings.avatarVersion, com.caudal.finanzas.domain.DailyPhrase.of(LocalDate.now())) }
+        item(key = "portada") {
+            val today = p?.let { pl -> com.caudal.finanzas.domain.TodayLeft.of(pl.data, com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer)) }?.second
+            // La cara de la portada acompaña a la línea de debajo: si hoy te queda dinero, no pone mala cara.
+            val face = if (mood == VacaMood.GRUMPY && (today ?: -1.0) >= 0) VacaMood.NEUTRAL else mood
+            androidx.compose.runtime.SideEffect { stage.homeMood = face }
+            // Primero saluda con la frase del día; luego, lo más útil que ve en tus cuentas.
+            val tip = remember(p, settings.bankBuffer) {
+                p?.takeIf { hasMoney }?.let { pl -> com.caudal.finanzas.domain.PepeBot.tips(com.caudal.finanzas.domain.PepeBot.Ctx(pl.data, com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer), pl.goals.firstOrNull(), settings.userName, money::format)).firstOrNull { it.length <= 90 } }
+            }
+            val phrase = com.caudal.finanzas.domain.DailyPhrase.of(LocalDate.now())
+            val name = settings.userName.trim().substringBefore(' ')
+            com.caudal.finanzas.ui.penny.HomeHero(
+                listOfNotNull((if (name.isBlank()) "Hola. " else "Hola, $name. ") + phrase, tip), wealth.available, today, settings.hideAmounts, onHide,
+                quickActions, onDetail = { onOpenTab(Tab.WEALTH) },
+            )
         }
         if (p != null && hasMoney) item(key = "plan") {
             val limits = com.caudal.finanzas.domain.Budgeting.parseLimits(settings.tagLimitsRaw)
@@ -283,34 +300,14 @@ fun HomeScreen(
             item {
                 val bankAccounts = accounts.filter { !it.isSaving() && !it.isDebt() && !it.isAsset() }
                 val change = changeThisMonth(snapshots, wealth.total)
-                com.caudal.finanzas.ui.SpottedCard {
-                    // Como el saldo de Aave: una etiqueta pequeña encima, el número enorme y centrado, y una línea verde debajo.
-                    Row(
-                        Modifier.align(Alignment.CenterHorizontally).clip(androidx.compose.foundation.shape.CircleShape).background(P.chip).padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.AccountBalance, null, Modifier.size(16.dp), tint = com.caudal.finanzas.ui.Vaca.Prado)
-                        Spacer(Modifier.width(8.dp))
-                        Text("En el banco", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = P.ink)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    AnimatedAmount(wealth.available, 56.sp, P.ink, Modifier.align(Alignment.CenterHorizontally))
+                MCard {
+                    Text("Tu semana en el banco", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, color = P.ink)
                     // Dinero de otros que está en tu banco: se ve, pero no cuenta para gastar.
                     p?.data?.othersHeld?.takeIf { it >= 0.01 }?.let { held ->
                         val what = com.caudal.finanzas.domain.OthersMoney.what(allIncomes).firstOrNull()
                         Text("${money.format(held)} son de otros" + (what?.let { " · $it" } ?: "") + " (no cuentan para gastar)", fontSize = 14.sp, color = P.muted)
                     }
-                    // Lo que te queda hoy, en la píldora de pasto de la marca.
-                    p?.let { pl -> com.caudal.finanzas.domain.TodayLeft.of(pl.data, com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer)) }?.let { (_, left) ->
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (left >= 0) "Hoy te quedan ${money.format(left)}" else "Hoy te has pasado ${money.format(-left)}",
-                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            color = if (left >= 0) P.gain else P.loss,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        )
-                    }
-                    // Barras de lo gastado cada día (como las de Aave): toca una para ver ese día.
+                    // Barras de lo gastado cada día azules: toca una para ver ese día.
                     p?.let { pl -> Spacer(Modifier.height(24.dp)); DailySpendBars(pl.data) }
                     Spacer(Modifier.height(24.dp))
                     StackedBar(bankAccounts.mapIndexed { i, a -> Slice(a.name, a.balance, SeriesColors[i % SeriesColors.size]) }, height = 12.dp)
@@ -336,8 +333,6 @@ fun HomeScreen(
             // ---------- Movimientos nuevos por revisar ----------
             val toReview = com.caudal.finanzas.domain.ReviewQueue.pending(allExpensesList, settings.reviewedAt)
             if (toReview.isNotEmpty()) item(key = "review") { ReviewCard(toReview.size) { args.onEdit(Editing.Review) } }
-
-            // ---------- Tu plan (como Origin): acciones que te ahorran dinero ----------
 
             // ---------- Modo viaje: lo que te queda del presupuesto del viaje ----------
             if (p != null) com.caudal.finanzas.domain.Trips.active(p.data.today)?.let { t ->
@@ -375,7 +370,7 @@ fun HomeScreen(
                         com.caudal.finanzas.domain.PepeBot.Ctx(p.data, com.caudal.finanzas.domain.CashPlanner.of(p.data, settings.bankBuffer), p.goals.firstOrNull(), settings.userName, money::format),
                     ).firstOrNull()
                 }
-                PepeCard(pepeTip) { q -> pepeAsk = q }
+                PepeCard(pepeTip, onAsk = onPepe)
             }
 
             // ---------- Edad financiera, debajo de Pepe ----------
@@ -528,7 +523,7 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = P.ink,
                             )
                         }
-                        Text("Revisar", style = MaterialTheme.typography.labelLarge, color = P.gain)
+                        Text("Revisar", style = MaterialTheme.typography.labelLarge, color = P.accent)
                     }
                 }
             }
@@ -544,14 +539,6 @@ fun HomeScreen(
     pulseInfo?.let { key -> p?.let { pl -> PulseInfoSheet(key, com.caudal.finanzas.domain.PulseCalculator.of(pl.data, pl.budget, pl.bankPlan, money::format)) { pulseInfo = null } } }
     // La hoja de "¿Lo compro?" fuera de la lista: así se abre aunque la tarjeta quede abajo.
     buyCheck?.let { c -> BuyCheckSheet(c) { buyCheck = null } }
-    pepeAsk?.let { q ->
-        p?.let { pl ->
-            PepeChat(
-                com.caudal.finanzas.domain.PepeBot.Ctx(pl.data, com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer), pl.goals.firstOrNull(), settings.userName, money::format),
-                q.takeIf { it.isNotBlank() },
-            ) { pepeAsk = null }
-        }
-    }
     searchFor?.let { q ->
         p?.data?.let { d ->
             val r = remember(q, d) { com.caudal.finanzas.domain.SpendSearch.of(d, com.caudal.finanzas.domain.SpendSearch.topicFor(q)) }

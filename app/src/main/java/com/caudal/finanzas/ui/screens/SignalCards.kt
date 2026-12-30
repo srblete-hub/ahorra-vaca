@@ -91,7 +91,7 @@ fun RecurringCard(list: List<Recurring>) {
                 }
             }
         }
-        if (list.size > 6) Text(if (all) "Ver menos" else "Ver los ${list.size}", fontSize = 16.sp, color = P.gain, modifier = Modifier.clip(CircleShape).clickable { all = !all }.padding(8.dp))
+        if (list.size > 6) Text(if (all) "Ver menos" else "Ver los ${list.size}", fontSize = 16.sp, color = P.accent, modifier = Modifier.clip(CircleShape).clickable { all = !all }.padding(8.dp))
     }
 }
 

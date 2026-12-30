@@ -81,7 +81,7 @@ fun FriendsCard(
     MCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Cuentas con amigos", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-            Text("+ Añadir", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.gain, modifier = Modifier.clip(CircleShape).clickable(onClick = onAdd).padding(8.dp))
+            Text("+ Añadir", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.accent, modifier = Modifier.clip(CircleShape).clickable(onClick = onAdd).padding(8.dp))
         }
         if (friends.isEmpty()) {
             Text(
@@ -141,7 +141,7 @@ fun FriendsCard(
                         }
                         Text(money.signed(d.amount), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (inside) P.muted else if (d.amount >= 0) P.gain else P.loss)
                         Spacer(Modifier.width(8.dp))
-                        Text("Pagado", fontSize = 12.sp, color = P.gain, modifier = Modifier.clip(CircleShape).clickable { onSettleOne(d.id) }.padding(8.dp))
+                        Text("Pagado", fontSize = 12.sp, color = P.accent, modifier = Modifier.clip(CircleShape).clickable { onSettleOne(d.id) }.padding(8.dp))
                     }
                 }
             }

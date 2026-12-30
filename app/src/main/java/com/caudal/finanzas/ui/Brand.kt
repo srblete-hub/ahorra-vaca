@@ -19,26 +19,27 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/** Colores de la marca "Ahorra, vaca" que no dependen del tema. */
+/** Colores de la marca "Ahorra, vaca". Los que llevan texto encima cambian entre claro y oscuro. */
 object Vaca {
-    // Estilo tipo Origin: casi negro, azul para los datos, verde para lo que entra.
+    internal var dark by androidx.compose.runtime.mutableStateOf(false)
     val Leche = Color(0xFFF4F4F5)
-    val Tinta = Color(0xFF0A0A0B)
-    /** Azul de los datos: barra elegida, anillos, enlaces, tarjeta de la racha. */
-    val Prado = Color(0xFF4F8CFF)
-    /** Azul claro para texto sobre [Pasto]. */
-    val PradoOscuro = Color(0xFFA9C8FF)
-    /** Azul muy oscuro: fondos de iconos, barras sin elegir, píldoras. */
-    val Pasto = Color(0xFF172540)
+    val Tinta = Color(0xFF0B0D11)
+    /** Azul de los datos: barra elegida, anillos, enlaces. */
+    val Prado get() = if (dark) Color(0xFF4F8CFF) else Color(0xFF007ACC)
+    /** Texto sobre [Pasto]. */
+    val PradoOscuro get() = if (dark) Color(0xFFA9C8FF) else Color(0xFF005C9C)
+    /** Azul suave: fondos de iconos, barras sin elegir, píldoras. */
+    val Pasto get() = if (dark) Color(0xFF172540) else Color(0xFFDFF3FE)
     val Ubre = Color(0xFFFF8FA3)
-    val UbreFuerte = Color(0xFFF87171)
-    val UbreSuave = Color(0xFF3A1A20)
+    val UbreFuerte get() = if (dark) Color(0xFFF87171) else Color(0xFFD02F63)
+    val UbreSuave get() = if (dark) Color(0xFF3A1A20) else Color(0xFFFFE6ED)
     /** Dorado suave de la leche. */
     val Heno = Color(0xFFF5C542)
-    val Mancha = Color(0xFF1F1F22)
+    val Mancha get() = if (dark) Color(0xFF1F1F22) else Color(0xFFE6E9EF)
 }
 
 // Las manchas de vaca (mismas formas que la presentación de la marca), en una caja de 320 × 200.

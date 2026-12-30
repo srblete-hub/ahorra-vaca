@@ -262,7 +262,11 @@ fun SettingsScreen(appVm: AppViewModel, vm: FinanceViewModel, activity: Fragment
             }
         }
 
-        // ---------- Herramientas (como en Origin) ----------
+        // ---------- Pepe ----------
+        item { SectionTitle("Pepe") }
+        item { PepeSettings(vm) }
+
+        // ---------- Herramientas ----------
         item { SectionTitle("Herramientas") }
         item {
             SettingsGroup {

@@ -59,8 +59,8 @@ private val ES = Locale.forLanguageTag("es-ES")
 private val Ink = Color(0xFF17150F)
 private val Muted = Color(0xFF7C7566)
 private val Chip = Color(0xFFEDE6D6)
-private val Sparkle = Color(0xFF2E6B3F)
-private val Serif = com.caudal.finanzas.ui.SerifDisplay
+private val Sparkle get() = com.caudal.finanzas.ui.Vaca.Prado
+private val Serif @Composable get() = com.caudal.finanzas.ui.SerifDisplay
 /** Euros sin céntimos, como en la referencia ("3.240 €"). */
 private fun whole(v: Double) = String.format(ES, "%,.0f €", v)
 
@@ -160,7 +160,7 @@ fun SavingsGoalHero(
     val eta = if (left <= 0) today else if (g.pace > 0) today.plusDays((left / g.pace * 30.4).toLong()) else null
     val fmtDate = DateTimeFormatter.ofPattern("d 'de' MMMM yyyy", ES)
     val weeksDiff = eta?.let { java.time.temporal.ChronoUnit.WEEKS.between(it, g.goal.deadline) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2E6B3F), Color(0xFF24573A), Color(0xFF1F4D2C))))) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(Color(0xFF0A7BC9), Color(0xFF0868AD), Color(0xFF06548D))))) {
         Column(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(g.goal.name.ifBlank { "Mi objetivo" }, fontSize = 32.sp, fontFamily = Serif, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White, textAlign = TextAlign.Center)
             Text("${whole(g.current)} de ${whole(g.goal.target)}", fontSize = 16.sp, color = Color.White.copy(alpha = 0.8f))
@@ -194,8 +194,8 @@ fun SavingsGoalHero(
                 Box(Modifier.size(width = 40.dp, height = 4.dp).clip(CircleShape).background(Color(0xFFEDE6D6)))
             }
             Row(Modifier.clickable(onClick = onEdit), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFDCEBD3)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Flag, null, Modifier.size(24.dp), tint = Color(0xFF2E6B3F))
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFDFF3FE)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Flag, null, Modifier.size(24.dp), tint = com.caudal.finanzas.ui.Vaca.Prado)
                 }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {

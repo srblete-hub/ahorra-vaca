@@ -112,6 +112,8 @@ sealed interface Editing {
     /** Escribir gastos como una frase. */
     data class QuickEntry(val text: String = "") : Editing
     data class SplitForm(val expense: Expense) : Editing
+    /** Elegir qué gasto se divide. */
+    data object SplitPick : Editing
     data object BankPlanForm : Editing
     data object PlanForm : Editing
     data class GoalForm(val index: Int? = null) : Editing
@@ -561,7 +563,7 @@ fun ExpenseSheet(
                     Text("Total", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = P.muted)
                     Text(money.format(parts.sumOf { it.amount }), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = P.ink)
                 }
-                if (onSplit != null) TextButton(onClick = onSplit) { Text("Separar en pagos sueltos", color = P.gain) }
+                if (onSplit != null) TextButton(onClick = onSplit) { Text("Separar en pagos sueltos", color = P.accent) }
             }
         }
         BigAmountInput(amount, { amount = it }, currencySymbol(currency))
@@ -569,8 +571,8 @@ fun ExpenseSheet(
         if (onHide != null && initial.id != 0L) SwitchRow("Ocultar de mis números", "Sigue en la lista, pero no cuenta en gastos, límites ni informes", isHidden) { isHidden = it; onHide(it) }
         if (initial.id != 0L && (onSplitTags != null || onRule != null)) {
             androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onSplitTags != null) TextButton(onClick = onSplitTags) { Text("Dividir en categorías", color = P.gain) }
-                if (onRule != null) TextButton(onClick = onRule) { Text("Crear regla", color = P.gain) }
+                if (onSplitTags != null) TextButton(onClick = onSplitTags) { Text("Dividir en categorías", color = P.accent) }
+                if (onRule != null) TextButton(onClick = onRule) { Text("Crear regla", color = P.accent) }
             }
         }
         TextInput(note, { t ->
@@ -1086,7 +1088,7 @@ fun CategoriesSheet(initial: List<Category>, onSave: (List<Category>) -> Unit, o
             }
         }
         TextButton(onClick = { rows.add(Triple(Category(name = "Nueva", percent = 0.0), "Nueva", "")) }) {
-            Icon(Icons.Filled.Add, null, tint = P.gain); Spacer(Modifier.width(8.dp)); Text("Añadir categoría", color = P.gain)
+            Icon(Icons.Filled.Add, null, tint = P.accent); Spacer(Modifier.width(8.dp)); Text("Añadir categoría", color = P.accent)
         }
         Box(Modifier.fillMaxWidth()) {
             SoftTag("Total: ${pct(total)}", if (abs(total - 100) < 0.01) P.gain else P.loss)

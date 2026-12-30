@@ -129,7 +129,18 @@ class AppTourTest {
     }
 
     private fun typePin(pin: String) = pin.forEach { compose.onNodeWithText(it.toString()).performClick() }
-    private fun tab(label: String) { closeCelebration(); compose.onNodeWithContentDescription(label).performClick(); compose.waitForIdle() }
+    private fun has(description: String) = compose.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+    /** Pestaña de la barra o, si no está, su botón en el menú. */
+    private fun tab(label: String) {
+        closeCelebration()
+        if (!has(label)) { compose.onAllNodesWithContentDescription("Menú").onFirst().performClick(); compose.waitUntil(5_000) { has(label) } }
+        compose.onNodeWithContentDescription(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); compose.waitForIdle()
+    }
+    private val vertical = hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)
+    private fun openCard(description: String) {
+        compose.onAllNodes(vertical).onFirst().performScrollToNode(androidx.compose.ui.test.hasContentDescription(description))
+        compose.onNodeWithContentDescription(description).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }
     // Sin distinguir mayúsculas: las etiquetas pequeñas van en mayúsculas (estilo Origin).
     private fun exists(text: String) = compose.onAllNodesWithText(text, substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty()
     private fun back() { compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
@@ -148,7 +159,7 @@ class AppTourTest {
     /** Vuelve a ver Inicio arriba del todo (Inicio recuerda dónde te quedaste). */
     private fun homeTop() {
         compose.waitUntil(8_000) {
-            if (!exists("En el banco")) runCatching {
+            runCatching {
                 compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
                     .onFirst().performScrollToIndex(0)
             }
@@ -248,13 +259,49 @@ class AppTourTest {
 
         compose.waitUntil(5_000) { exists("En el banco") }
         closeCelebration()
+        homeTop()
         shot("05_inicio")
         // La racha, la leche, la vaca y la tienda.
-        compose.onNodeWithContentDescription("Tu racha").performClick()
+        compose.onNodeWithContentDescription("Menú").performClick()
+        compose.waitUntil(5_000) { has("El prado") }
+        shot("05m_menu")
+        compose.onNodeWithContentDescription("Cerrar").performClick()
+        compose.waitUntil(5_000) { !has("El prado") }
+        // Buscar en todos los meses.
+        compose.onNodeWithContentDescription("Buscar").performClick()
+        compose.waitUntil(5_000) { exists("Prueba con") }
+        compose.onNode(hasSetTextAction()).performTextInput("mercadona")
+        compose.waitUntil(5_000) { exists("gastado en") }
+        shot("05n_buscar")
+        back(); homeTop()
+        // Dividir: primero se elige el gasto.
+        compose.onNodeWithContentDescription("Dividir").performClick()
+        compose.waitUntil(5_000) { exists("¿Qué gasto divides?") }
+        shot("05o_dividir")
+        compose.onNodeWithContentDescription("Cerrar").performClick()
+        compose.waitUntil(5_000) { !exists("¿Qué gasto divides?") }
+        // Pepe: gráfico de puntos, revisar suscripciones de verdad y deshacer.
+        tab("Pepe")
+        compose.waitUntil(5_000) { exists("Lo que gastas al mes") }
+        shot("05q_pepe")
+        compose.onNodeWithText("Revisar").performClick()
+        compose.waitUntil(5_000) { exists("¿Cuál te sobra?") }
+        shot("05r_revisar")
+        compose.onAllNodesWithText("Netflix").onFirst().performClick()
+        compose.waitUntil(5_000) { exists("Te ahorras") }
+        compose.onNodeWithText("Ya la he dado de baja").performClick()
+        compose.waitUntil(8_000) { exists("Deshacer") }
+        shot("05s_isla")
+        runBlocking { assertTrue("Netflix ya no se cobra", FinanceDatabase.get(app).dao().bills().first().none { it.name == "Netflix" }) }
+        compose.onNodeWithText("Deshacer").performClick()
+        compose.waitUntil(5_000) { runBlocking { FinanceDatabase.get(app).dao().bills().first().any { it.name == "Netflix" } } }
+        scrollTo("Guardarlo como objetivo")
+        shot("05t_ahorro")
+        tab("Inicio"); homeTop()
+        openCard("Tu racha")
         compose.waitUntil(5_000) { exists("Metas de racha") }
         shot("05b_racha")
         back()
-        compose.waitUntil(5_000) { exists("En el banco") }
         // Tu plan (acciones con euros) y Tu futuro.
         scrollTo("Ver tu plan")
         compose.onNodeWithText("Ver tu plan", substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
@@ -268,24 +315,20 @@ class AppTourTest {
         back()
         compose.waitUntil(5_000) { exists("Salud financiera") }
         back()
-        compose.waitUntil(5_000) { exists("En el banco") }
-        compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
-            .onFirst().performScrollToNode(androidx.compose.ui.test.hasContentDescription("Tu leche"))
-        compose.onNodeWithContentDescription("Tu leche").performClick()
+        openCard("Tu leche")
         compose.waitUntil(5_000) { exists("Gana más leche") }
         shot("05c_prado")
         compose.onNodeWithText("Gana más leche").performClick()
         compose.waitUntil(5_000) { exists("La leche es lo que salva") }
         shot("05c2_prado_misiones")
         back()
-        compose.waitUntil(5_000) { exists("En el banco") }
-        compose.onNodeWithContentDescription("Tu leche").performClick()
+        openCard("Tu leche")
         compose.waitUntil(5_000) { exists("Gana más leche") }
         compose.onNodeWithContentDescription("Canjear", useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { exists("Iconos para tu móvil") }
         shot("05d_leche_tienda")
         back()
-        compose.waitUntil(5_000) { exists("En el banco") }
+        homeTop()
         scrollTo("LA SEMANA")
         compose.onNodeWithText("LA SEMANA", substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5_000) { exists("Ideal: ~") }
@@ -293,7 +336,7 @@ class AppTourTest {
         compose.onNodeWithText("Entendido").performScrollTo().performClick()
         compose.waitUntil(5_000) { !exists("Ideal: ~") }
         homeTop()
-        compose.onNodeWithContentDescription("Noticias").performClick()
+        tab("Noticias")
         compose.waitUntil(5_000) { exists("Ethereum cae") }
         shot("30_noticias")
         compose.onNodeWithText("¿Cómo me\nafecta?").performClick()
@@ -316,7 +359,7 @@ class AppTourTest {
         compose.mainClock.advanceTimeBy(6_000)
         compose.waitForIdle()
         shot("05h_pepe_chat")
-        compose.onNodeWithContentDescription("Cerrar").performClick()
+        tab("Inicio")
         compose.waitUntil(5_000) { !exists("Escribe a Pepe") }
         scrollTo("Últimos movimientos")
         shot("05_movimientos")
@@ -616,7 +659,7 @@ class AppTourTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Verificado").fetchSemanticsNodes().isNotEmpty() }
         shot("18d_perfil_verificado")
 
-        compose.onNodeWithContentDescription("Ajustes").performClick()
+        tab("Ajustes")
         compose.waitUntil(5_000) { exists("Pagos con tarjeta") }
         shot("14_ajustes")
 
@@ -631,7 +674,8 @@ class AppTourTest {
         typePin("123456")
         homeTop()
 
-        // --- Modo oscuro ---
+        // --- El estilo oscuro (Medianoche), de la tienda ---
+        Prefs.get(app).setStyle("style_origin")
         org.robolectric.RuntimeEnvironment.setQualifiers("+night")
         compose.activityRule.scenario.recreate()
         homeTop()

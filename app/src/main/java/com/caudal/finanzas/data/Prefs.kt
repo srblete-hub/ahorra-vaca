@@ -127,6 +127,8 @@ data class Settings(
     val lessonsDone: Set<String> = emptySet(),
     /** Bandeja de avisos (`Notices`). */
     val noticesRaw: String = "",
+    /** Cuándo abriste la bandeja de avisos por última vez: lo posterior sale con un punto rosa. */
+    val noticesSeenAt: Long = 0,
 ) {
     companion object { const val NONE = -1L }
 }
@@ -218,6 +220,7 @@ class Prefs private constructor(context: Context) {
         fontScale = sp.getFloat(FONT_SCALE, 1f),
         lessonsDone = sp.getStringSet(LESSONS, emptySet()) ?: emptySet(),
         noticesRaw = sp.getString(NOTICES, "") ?: "",
+        noticesSeenAt = sp.getLong("noticesSeenAt", 0),
     )
 
     /** El objetivo único de antes pasa a ser el primero de la lista. */
@@ -340,6 +343,7 @@ class Prefs private constructor(context: Context) {
     /** Guarda un aviso en la bandeja (se llama al mandar cualquier notificación). */
     fun addNotice(title: String, text: String, at: Long = System.currentTimeMillis()) =
         edit { putString(NOTICES, com.caudal.finanzas.domain.Notices.add(sp.getString(NOTICES, "") ?: "", com.caudal.finanzas.domain.Notice(at, title, text))) }
+    fun setNoticesSeen(at: Long) = edit { putLong("noticesSeenAt", at) }
     fun clearNotices() = edit { putString(NOTICES, "") }
     fun setAppIcon(id: String) = edit { putString(APP_ICON, id) }
     fun toggleReviewedSub(key: String) {

@@ -100,7 +100,7 @@ fun OnboardingScreen(vm: FinanceViewModel, onEdit: (Editing) -> Unit, onFinish: 
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Step.entries.forEach { s ->
-                    Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (s.ordinal <= step.ordinal) P.gain else P.line))
+                    Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (s.ordinal <= step.ordinal) P.accent else P.line))
                 }
             }
             if (step != Step.DONE) TextButton(onClick = onFinish) { Text("Saltar todo", color = P.muted) }
@@ -226,8 +226,8 @@ private fun AddButton(text: String, icon: ImageVector, modifier: Modifier = Modi
         onClick = onClick,
         modifier = modifier.height(56.dp),
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, P.gain.copy(alpha = 0.5f)),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = P.gain),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, P.accent.copy(alpha = 0.4f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = P.accent),
     ) {
         Icon(icon, null, Modifier.padding(end = 8.dp))
         Text(text, fontWeight = FontWeight.Bold)

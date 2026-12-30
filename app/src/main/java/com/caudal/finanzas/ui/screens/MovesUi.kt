@@ -250,26 +250,26 @@ fun LazyListScope.movesSection(
                                 val income = list.filter { it.kind == MoveKind.INCOME }.sumOf { it.amount }
                                 val isToday = day == today
                                 val waiting = expected[day]
-                                val bg = if (isToday) Color(0xFF2E6B3F) else dayColor(spent, allowance)
+                                val bg = if (isToday) com.caudal.finanzas.ui.Vaca.Prado else dayColor(spent, allowance)
                                 // Sobre un color, texto siempre oscuro (también en modo oscuro); sin color, el de la app.
                                 val ink = when { isToday -> Color.White; bg != Color.Transparent -> Color(0xFF1C1C1E); else -> P.ink }
                                 val soft = when { isToday -> Color.White.copy(alpha = 0.85f); bg != Color.Transparent -> Color(0xFF3A3A3C); else -> P.muted }
                                 Column(
-                                    Modifier.weight(1f).aspectRatio(0.8f).padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(bg)
+                                    Modifier.weight(1f).aspectRatio(0.78f).padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(bg)
                                         .border(
                                             2.dp,
                                             when { day == selected && !isToday -> P.ink; waiting != null -> P.gain; else -> Color.Transparent },
                                             RoundedCornerShape(16.dp),
                                         )
-                                        .clickable { onSelect(day) }.padding(top = 8.dp, bottom = 8.dp),
+                                        .clickable { onSelect(day) }.padding(top = 4.dp, bottom = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    Text("$idx", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (list.isEmpty() && waiting == null && !isToday) P.muted else ink)
+                                    Text("$idx", fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, color = if (list.isEmpty() && waiting == null && !isToday) P.muted else ink)
                                     Spacer(Modifier.weight(1f))
                                     when {
-                                        spent > 0 -> Text("−" + Math.round(spent), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = soft, maxLines = 1)
-                                        income > 0 -> Text("+" + Math.round(income), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (isToday) Color.White else P.gain, maxLines = 1)
-                                        waiting != null -> Text(waiting.first().second, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (isToday) Color.White else P.gain, maxLines = 1)
+                                        spent > 0 -> Text("−" + Math.round(spent), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = soft, maxLines = 1)
+                                        income > 0 -> Text("+" + Math.round(income), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (isToday) Color.White else P.gain, maxLines = 1)
+                                        waiting != null -> Text(waiting.first().second, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = if (isToday) Color.White else P.gain, maxLines = 1)
                                     }
                                 }
                             }
@@ -444,7 +444,7 @@ fun LazyListScope.statsSection(
             Row(Modifier.fillMaxWidth().height(170.dp).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 stats.bars.forEach { (ym, v) ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (ym == current) Text(money.format(v).substringBefore(','), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = P.ink, maxLines = 1)
+                        if (ym == current) Text(money.format(v).substringBefore(','), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, color = P.ink, maxLines = 1)
                         Box(
                             Modifier.fillMaxWidth().height((120 * v / max).coerceAtLeast(4.0).dp).clip(RoundedCornerShape(8.dp))
                                 .background(if (ym == current) P.gain else P.chip),
@@ -551,7 +551,7 @@ fun MoveSelectionBar(
 @Composable
 private fun AnalyticsHeader(a: com.caudal.finanzas.domain.Analytics) {
     val money = LocalMoney.current
-    val lime = Color(0xFF2E6B3F)
+    val lime = com.caudal.finanzas.ui.Vaca.Prado
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.card).padding(24.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -626,7 +626,7 @@ fun EventNameDialog(count: Int, total: Double, suggestion: String, onDismiss: ()
                 com.caudal.finanzas.ui.TextInput(name, { name = it }, "Nombre (Cine jueves, Cena con Juanpa…)")
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { if (name.isNotBlank()) onSave(name.trim()) }) { Text("Juntar", color = P.gain, fontWeight = FontWeight.Bold) } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { if (name.isNotBlank()) onSave(name.trim()) }) { Text("Juntar", color = P.accent, fontWeight = FontWeight.Bold) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancelar", color = P.muted) } },
     )
 }

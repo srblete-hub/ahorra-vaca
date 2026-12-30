@@ -204,7 +204,7 @@ fun WealthScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
         item {
             SectionTitle("Tus cuentas") {
                 TextButton(onClick = { args.onEdit(Editing.AccountForm(Account(name = "", type = com.caudal.finanzas.data.AccountType.BANK, balance = 0.0))) }) {
-                    Icon(Icons.Filled.Add, null, tint = P.gain); Spacer(Modifier.width(4.dp)); Text("Añadir", color = P.gain)
+                    Icon(Icons.Filled.Add, null, tint = P.accent); Spacer(Modifier.width(4.dp)); Text("Añadir", color = P.accent)
                 }
             }
         }

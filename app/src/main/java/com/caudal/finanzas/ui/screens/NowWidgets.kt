@@ -140,7 +140,7 @@ fun SetupCard(onEdit: (Editing) -> Unit, onStepByStep: () -> Unit) {
         }
         Spacer(Modifier.height(8.dp))
         SetupButton("Inversión", "Cripto, acciones o ETF", Icons.AutoMirrored.Filled.TrendingUp, InvestedColor) { onEdit(Editing.Chooser) }
-        TextButton(onClick = onStepByStep, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Hacerlo paso a paso", color = P.gain) }
+        TextButton(onClick = onStepByStep, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Hacerlo paso a paso", color = P.accent) }
     }
 }
 

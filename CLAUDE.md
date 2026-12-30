@@ -5,8 +5,11 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 
 ## Reglas fijas (no cambiarlas sin que Pablo lo pida)
 - **Todo gratis.** Nada de APIs de pago, créditos ni claves. Fuentes usadas: CoinGecko (gratis, limita consultas → hay espaciado de 2,5 s, caché de 60 s y reintento en `PriceService.get`), Yahoo Finance (acciones), Reddit `/hot.json`, RSS de Cinco Días, El País, Expansión, BeInCrypto y Google Noticias.
-- **Sin IA dentro de la app.** Todos los textos y consejos salen de reglas fijas y cálculos con los datos del usuario.
-  Única excepción, aprobada por Pablo: leer el texto de la foto de un ticket con ML Kit (`TicketOcr`, dentro del móvil, sin internet). Lo que pone lo interpretan reglas (`SharedReader`).
+- **Sin IA dentro de la app**, salvo dos excepciones pedidas por Pablo. Los demás textos y consejos salen de reglas fijas y cálculos.
+  1. Leer el texto de la foto de un ticket con ML Kit (`TicketOcr`, dentro del móvil, sin internet). Lo que pone lo interpretan reglas (`SharedReader`).
+  2. **Pepe por API** (`pepe/`): si Pablo pone su clave de la API de Claude en Ajustes → Pepe, contesta la API; sin clave, las reglas de `PepeBot`.
+     La clave la pega él en la app (`PepeKey`, cifrada con el Keystore). **Nunca** pedirla en el chat ni ponerla en el código, la APK o git.
+     Pepe no toca nada sin que se acepte la tarjeta del cambio, y todo se puede deshacer. Es lo único de pago.
 - **Números precisos y coherentes.** Nada de "te quedan X" contando ahorros: la **liquidez es solo la cuenta del banco** (tipo `BANK`); los ahorros (Robinhood) no se tocan.
 - Nunca recomendar comprar o vender inversiones; avisos de "no es una recomendación".
 - Sin anuncios en las noticias (filtro en `NewsService.isAd`).
@@ -15,24 +18,33 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 
 ## Diseño (UI/UX)
 - **Regla de los 8 puntos**: márgenes, espacios, radios y tamaños en múltiplos de 8 (8, 16, 24, 32, 40, 48…); medio paso de 4 solo para detalles pequeños. Iconos de 16/24/32/40/48. Tarjetas con radio 24 y relleno 16–24.
-- Estilo de referencia (pedido por Pablo, **como la app Origin**): oscuro por defecto (`OriginPalette`: casi negro #0A0A0B, tarjetas #151517 con borde fino #26262B),
-  **azul** para los datos (`Vaca.Prado` #4F8CFF; `Vaca.Pasto` azul muy oscuro; `Vaca.PradoOscuro` azul claro para texto sobre Pasto), verde para lo que entra.
-  Letras libres (OFL, en `res/font`): **Instrument Serif** para titulares (`SerifDisplay`, con cursiva para resaltar), **Inter** para el texto (`BrandFamily`),
-  **JetBrains Mono** en mayúsculas espaciadas para etiquetas (`MonoFamily`, `OverlineStyle`, `Overline`, `SectionTitle`).
-  Inicio con **cielo azul con nubes** (`SkyBackdrop`) y **tarjeta de cristal** con el plan ("Hemos encontrado *N acciones*…", `PlanGlassCard`); cápsula de acciones de cristal;
-  pestañas en píldora con contorno (`Segmented`); barra de abajo oscura. Los estilos claros (Lavanda gratis, Prado, Chicle, Limón) se eligen en la tienda de leche.
-  No se copian logo, ilustraciones ni textos de Origin: solo el estilo. La **estructura y funciones** no cambian con el estilo.
+- **Estilo Cielo** (por defecto, claro; pedido por Pablo a partir de la plantilla "Penny" de Vibecode): `SkyPalette` en `Theme.kt`.
+  Tinta #0B0D11, azul #0091EB para rellenos (texto en #007ACC), rosa #DE4376, gris #5A5C66, fondo #FDFDFD, gris de burbuja #EEF0F4.
+  Tarjetas blancas de radio 30 con sombra ancha y suave (`floatShadow`), controles de cristal (`Modifier.glass`), botón principal en cápsula negra (`InkPill`).
+  Letra **Inter** apretada. El azul es para acciones y enlaces; el verde, solo para dinero que entra o se gana; el rosa, para lo que sale o avisa.
+  El estilo oscuro anterior (Origin, con Instrument Serif y JetBrains Mono) sigue en la tienda como **Medianoche** (`style_origin`).
+- Piezas nuevas en `ui/penny/`: `Kit` (cápsulas, números que ruedan, gráfico de puntos, tarjeta de proyección), `Stage` (cielo, portada, isla de confirmación, monedas, vaca viajera),
+  `Menu`, `Search`, `Review` (revisar suscripciones), `Assistant` (pestaña de Pepe).
+- **Nada de imágenes nuevas** para la interfaz: todo se dibuja en Compose.
+- No se copian logos, mascotas ni textos de otras apps: solo el estilo. La **estructura y funciones** no cambian con el estilo.
 - **Figma**: diseño de referencia en el archivo "Ahorra, vaca — rediseño estilo Aave" (Inicio, Racha, Leche · La vaca, Leche · Canjear y el componente de la vaca con sus caras).
-- **La vaca personaje** (`ui/screens/VacaHero.kt`, dibujada en Canvas, original): blandita con volumen, manchas, cuernos y hocico rosa; caras HAPPY/GRUMPY/NEUTRAL/TIRED/FAINTED; respira y parpadea.
+- **La vaca en 3D** (`ui/penny/Cow3D.kt`, `CowView.kt`): una malla de verdad (`res/raw/vaca3d.bin`, generada con `node tools/vaca3d/malla.mjs`) dibujada en vivo; respira, parpadea, mira alrededor y puede girar entera.
+  Caras HAPPY/GRUMPY/NEUTRAL/TIRED/FAINTED/THINKING. Hay **una sola vaca viajera** (`TravellingCow` en `MainScreen`): Inicio, cabecera de Pepe, hoja de revisar e isla. `VacaCharacter` y `VacaFullBody` la usan en tarjetas y en el prado.
 
 ## Situación de Pablo (datos de ejemplo para entender el diseño)
 - Cuenta principal Santander; ahorro en Robinhood al 5 % (a veces pasa por Revolut).
 - Nómina fija días 1–5 (unos 250 € llegan hacia el 20); YouTube variable hacia el día 22, el importe se confirma hacia el día 3 (se pone en "¿Cuánto este mes?").
 - Alquiler como gasto fijo. Comparte gastos con su amigo Juanpa (usan Tricount).
 
+## Navegación
+- Barra de abajo: **Inicio, Pepe y Movimientos**, y aparte el **buscador** (todos los meses). El resto (Patrimonio, Inversión, Próximos cobros, Tu plan, Tu futuro, Análisis, ¿Me lo compro?, prado, racha, tienda, Aprende, Perfil, Noticias, Tu semana, Ajustes) está en el **Menú**, arriba.
+- Campana arriba con punto rosa si hay avisos sin ver (`noticesSeenAt`). Portada de Inicio: Añadir, Mover, Dividir y Cuentas.
+- **Pepe** (`Assistant.kt`, `PepeSession`): gráfico de puntos por meses, "Revisar" suscripciones, "Si guardas lo que te sobra" (guarda un objetivo real) y el chat.
+  API: HTTP con okhttp (el SDK oficial pesa demasiado para la app), historial que solo crece, `fallbacks` activado; modelos en `PepeModel`. Herramientas en `FinanceTools`.
+
 ## Pantallas principales
-- **Inicio** (en este orden): cabecera (marca + cápsula de acciones), "Hola, (avatar) Nombre ·" + **frase del día** (`HomePhrases`, 500+, una por día sin repetir en un año; el saludo es siempre "Hola"),
-  tarjetas de **racha** (lavanda, la vaca con la cara de su salud) y **leche** (litros), "En el banco", viaje, últimos movimientos, suscripciones (justo debajo), pregunta de Revolut, Pepe, edad financiera,
+- **Inicio** (en este orden): portada (cielo, la vaca con un bocadillo: "Hola, Nombre." + **frase del día** de `HomePhrases`, 500+, y luego un aviso útil; "En el banco", "Hoy te quedan…" y cuatro acciones), tu plan,
+  tarjetas de **racha** (azul, la vaca con la cara de su salud) y **leche** (litros), "En el banco", viaje, últimos movimientos, suscripciones (justo debajo), pregunta de Revolut, Pepe, edad financiera,
   panel "Gasto de la semana" + "Ritmo del mes" (frente a tu mes típico), avisos, "Tus límites del mes" por categoría, recibos, lectura semanal, hucha, retos.
   Se quitaron a petición de Pablo: círculos Estabilidad/Control/Progreso, "Consejo de hoy", "Presión de gasto", el plan "Hasta tu nómina",
   y la morralla (cuentas, cripto, objetivos, "¿Sabías que…?", "¿Lo compro o no?", "Este mes").
@@ -62,7 +74,7 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
   **tu semana en historias** (`WeekStoriesScreen`); **bandeja de avisos** (campana arriba; toda notificación se guarda con `Prefs.addNotice`); **tamaño de letra** (Ajustes);
   **tu cartera hoy** (Inversión); **Aprende** (`Lessons`: 10 lecciones de 1 minuto, acertar da leche); en Tu futuro: **Plan A / Plan B**, gastos e ingresos extra con duración, ver con inflación del 3 % y desglose año a año.
   Lo de Origin que no encaja (EE. UU., de pago o con IA): puntuación de crédito, impuestos, testamentos, su cuenta remunerada, Amazon/Gmail, asesor con IA, pareja (Supabase sin configurar).
-- **Tienda** (`Shop`): iconos del móvil (`activity-alias` `Launcher_*` en el manifiesto; `vm.setAppIcon` activa uno) y estilos (`CaudalTheme(style)`: Cielo (oscuro, por defecto), Lavanda, Prado, Chicle, Limón, Noche).
+- **Tienda** (`Shop`): iconos del móvil (`activity-alias` `Launcher_*` en el manifiesto; `vm.setAppIcon` activa uno) y estilos (`CaudalTheme(style)`: Cielo (claro, por defecto), Medianoche (oscuro), Lavanda, Prado, Chicle, Limón, Noche).
 - **Juntar pagos / sumar**: en Movimientos y en Inicio (misma selección `MoveSelection` y barra `MoveSelectionBar`), mantener pulsado, seleccionar y "Juntar" ("Cine jueves"). El desglose va en `rawText` (`Events.encode/parse`); se ve al abrir el evento y se puede "Separar".
 - **Diccionario de comercios**: `domain/MerchantDictionary.kt` se genera con `python tools/generar_diccionario.py tools/diccionario_comercios_finanzas.json app/src/main/java/com/caudal/finanzas/domain/MerchantDictionary.kt` (filtra genéricas, ambiguas y la lista `REVIEW_DROP`). No editarlo a mano.
 - **Edad financiera**: incluye la comparación con la riqueza neta mediana de España (EFF 2022 del Banco de España: 20.000 € los hogares de menos de 35 años; 142.700 € todos).
@@ -70,7 +82,7 @@ Paquete: `com.caudal.finanzas` (el proyecto se llamó antes "Caudal").
 - **Movimientos** (antes "Gastos"): entró/salió, en qué puedes gastar, en qué se ha ido (tocar = pagos), cuentas con amigos + Tricount, ingresos.
 - **Inversión**: Cripto (precio de la moneda en **dólares**, lo tuyo en **euros**) y Acciones; mercado populares aunque no tengas; ficha con gráfico, velas, estadísticas, por qué se habla, dónde comprar; deslizar para refrescar.
 - **Perfil**: tick azul de verificado, tarjeta "Tu Wrapped" (degradado azul solo en la tarjeta; dentro, colores variados) con ficha para compartir.
-- **Noticias** (icono arriba, junto a Ajustes): estilo TikTok, sin repetir las vistas, botón "¿Cómo me afecta?" (`NewsImpactAnalyzer`, reglas fijas).
+- **Noticias** (en el Menú): estilo TikTok, sin repetir las vistas, botón "¿Cómo me afecta?" (`NewsImpactAnalyzer`, reglas fijas).
 - Botón **+**: transferencia entre cuentas, me deben/debo, gasto, ingreso, cuenta, cripto, acción, gasto fijo, modo viaje, importar extracto del banco.
 - **Extracto del banco** (`domain/Statement.kt`): compara con lo apuntado leyendo la base de datos (`vm.openStatement`: mismo importe, ±4 días, eventos pago a pago) y añade lo que falta sin restar uno a uno; al abrirlo pone solo el **saldo disponible real de hoy**: el "Saldo disponible" del archivo si lo trae, o el saldo de la línea más reciente menos los **pagos retenidos** (pagos de la app en esa cuenta, de los últimos días, que el extracto aún no trae: se dejan, no son errores). Lee CSV, .xlsx, .xls antiguo (`XlsReader`, BIFF8) y tablas HTML con extensión .xls; si no puede, enseña el motivo (`ImportFailed`). Detecta y quita repetidos de importaciones anteriores. No lee PDF. **Exportar**: Ajustes → "Exportar mis movimientos" (CSV para Excel).
 - **Dinero de otros** ("No es para mí" en ingresos, "Pagado con dinero de otro" en gastos, columna `notMine`): no entra en tus números (`OthersMoney`); lo pendiente se resta de lo que puedes gastar y se muestra en "En el banco".
@@ -95,6 +107,7 @@ Requiere JDK 21 (Android Studio lo trae). En Windows:
 $env:JAVA_HOME="<ruta al JDK 21>"
 .\gradlew.bat testDebugUnitTest assembleRelease
 ```
+Si Gradle falla con "Unable to establish loopback connection", antes de compilar: `$env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:\no-existe-esta-carpeta"`.
 La APK sale en `app/build/outputs/apk/release/app-release.apk`; se copia como `Ahorra-vaca.apk` en la raíz para pasarla al móvil. Las pruebas completas tardan ~10 min.
 
 **Firma para el móvil:** con minSdk 29, Gradle y `apksigner` solo ponen la firma v3, y algunos instaladores dan

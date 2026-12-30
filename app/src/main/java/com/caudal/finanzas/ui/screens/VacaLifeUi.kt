@@ -105,9 +105,9 @@ fun StreakScreen(settings: Settings, onBack: () -> Unit) {
         item {
             Box(
                 Modifier.fillMaxWidth().height(256.dp).clip(RoundedCornerShape(32.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFB4A8FF), Vaca.Prado, Color(0xFF5B4BD8)))),
+                    .background(Brush.linearGradient(listOf(Color(0xFF1AA0EA), Color(0xFF007ACC), Color(0xFF005C9C)))),
             ) {
-                VacaCharacter(Modifier.align(Alignment.BottomEnd).offset(x = 24.dp, y = 32.dp).fillMaxHeight(0.95f), mood)
+                VacaCharacter(Modifier.align(Alignment.BottomEnd).offset(x = 40.dp, y = 28.dp).fillMaxWidth(0.68f), mood)
                 Column(Modifier.padding(24.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.LocalFireDepartment, null, Modifier.size(32.dp), tint = Color.White)

@@ -84,7 +84,7 @@ fun WrappedScreen(vm: FinanceViewModel, userName: String, onBack: () -> Unit) {
     val mName = monthName(month)
 
     val stories = buildList {
-        add(Story(listOf(Color(0xFF1DB954), Color(0xFF0B3D20)), "Tu ${mName} en Ahorra, vaca") {
+        add(Story(listOf(Color(0xFF0091EB), Color(0xFF06365F)), "Tu ${mName} en Ahorra, vaca") {
             Big("Hola, $name.")
             Body(if (w.isCurrent) "Así va tu ${mName} hasta hoy (día ${w.daysElapsed}). Desliza →" else "Así fue tu ${mName}. Desliza →")
         })
@@ -255,7 +255,7 @@ fun MonthShareCard(w: MonthWrapped, modifier: Modifier = Modifier) {
     val shown = if (w.isCurrent) w.daysElapsed else len
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF0E2A1B), Color(0xFF1E4D33))))
+            .background(Brush.linearGradient(listOf(Color(0xFF062B4B), Color(0xFF0B5C9C))))
             .padding(horizontal = 24.dp, vertical = 24.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

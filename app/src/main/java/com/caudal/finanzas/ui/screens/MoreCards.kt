@@ -48,8 +48,8 @@ import com.caudal.finanzas.ui.MerchantLogo
 import com.caudal.finanzas.ui.P
 import com.caudal.finanzas.ui.SerifDisplay
 
-private val Amber = Color(0xFF2E6B3F)
-private val Blue = Color(0xFF2E6B3F)
+private val Amber get() = com.caudal.finanzas.ui.Vaca.Prado
+private val Blue get() = com.caudal.finanzas.ui.Vaca.Prado
 private val Orange = Color(0xFFC2415C)
 
 /** Este mes frente a tu mes típico: la línea gris es lo que sueles llevar gastado a cada día del mes. */

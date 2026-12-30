@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,8 +58,6 @@ import com.caudal.finanzas.ui.P
 
 const val PIN_LENGTH = 6
 
-private val Forest = Color(0xFF0B2E1D)
-private val Neon = Color(0xFF34C77B)
 
 @Composable
 private fun LightLayout(title: String, subtitle: String, top: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
@@ -96,7 +95,7 @@ fun PinPad(
             repeat(PIN_LENGTH) { i ->
                 val filled = i < pin.length
                 val size by animateDpAsState(if (filled) 16.dp else 12.dp, label = "dot")
-                Box(Modifier.size(size).clip(CircleShape).background(if (filled) p.gain else p.ink.copy(alpha = 0.15f)))
+                Box(Modifier.size(size).clip(CircleShape).background(if (filled) p.ink else p.ink.copy(alpha = 0.15f)))
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -159,8 +158,8 @@ fun SetupScreen(vm: AppViewModel, activity: FragmentActivity) {
         3 -> LightLayout(
             "Entra con tu huella", "La próxima vez solo tendrás que poner el dedo.",
             top = {
-                Box(Modifier.size(120.dp).clip(CircleShape).background(P.mint), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Fingerprint, null, Modifier.size(64.dp), tint = P.gain)
+                Box(Modifier.size(120.dp).clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Pasto), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Fingerprint, null, Modifier.size(64.dp), tint = P.accent)
                 }
                 Spacer(Modifier.height(24.dp))
             },
@@ -184,40 +183,43 @@ fun SetupScreen(vm: AppViewModel, activity: FragmentActivity) {
     }
 }
 
-/** Portada en verde bosque con titular grande, como la de las apps de patrimonio modernas. */
+/** Primera pantalla: el cielo, la vaca y tu nombre. */
 @Composable
 private fun Welcome(name: String, onName: (String) -> Unit, onContinue: () -> Unit) {
+    val p = P
+    Box(Modifier.fillMaxSize().background(p.bg)) {
+    com.caudal.finanzas.ui.penny.SkyBackdrop()
     Column(
-        Modifier.fillMaxSize().background(Forest).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
     ) {
-        Spacer(Modifier.height(40.dp))
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Neon), contentAlignment = Alignment.Center) {
-            Text("C", color = Forest, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        Spacer(Modifier.height(40.dp))
+        com.caudal.finanzas.ui.penny.Cow3D(
+            com.caudal.finanzas.ui.penny.CowKind.MASCOT, com.caudal.finanzas.ui.screens.VacaMood.HAPPY,
+            Modifier.padding(top = 32.dp).align(Alignment.CenterHorizontally).width(216.dp), lively = true,
+        )
+        Spacer(Modifier.height(24.dp))
         Text(
             buildAnnotatedString {
                 append("¿Sabes cuánto tienes\n")
-                withStyle(SpanStyle(color = Neon)) { append("ahora mismo?") }
+                withStyle(SpanStyle(color = p.accent)) { append("ahora mismo?") }
             },
-            color = Color.White, fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp,
+            color = p.ink, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp,
         )
         Spacer(Modifier.height(16.dp))
         Text(
             "Banco, ahorros en casa, cripto y acciones en un solo número. Y tus pagos con tarjeta se apuntan solos.",
-            color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyLarge,
+            color = p.muted, style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(40.dp))
         TextField(
             name, onName,
             placeholder = { Text("¿Cómo te llamas?") },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.White.copy(alpha = 0.1f), unfocusedContainerColor = Color.White.copy(alpha = 0.1f),
-                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                focusedPlaceholderColor = Color.White.copy(alpha = 0.5f), unfocusedPlaceholderColor = Color.White.copy(alpha = 0.5f),
-                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Neon,
+                focusedContainerColor = p.card, unfocusedContainerColor = p.card,
+                focusedTextColor = p.ink, unfocusedTextColor = p.ink,
+                focusedPlaceholderColor = p.muted, unfocusedPlaceholderColor = p.muted,
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = p.accent,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -226,18 +228,19 @@ private fun Welcome(name: String, onName: (String) -> Unit, onContinue: () -> Un
             onClick = onContinue,
             enabled = name.isNotBlank(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Neon, contentColor = Forest,
-                disabledContainerColor = Color.White.copy(alpha = 0.12f), disabledContentColor = Color.White.copy(alpha = 0.4f),
+                containerColor = p.brand, contentColor = p.onBrand,
+                disabledContainerColor = p.chip, disabledContentColor = p.muted,
             ),
             shape = CircleShape,
             modifier = Modifier.fillMaxWidth().height(56.dp),
-        ) { Text("Empezar", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
+        ) { Text("Empezar", fontWeight = FontWeight.SemiBold, fontSize = 17.sp) }
         Spacer(Modifier.height(16.dp))
         Text(
             "Tus datos se guardan solo en este móvil.",
-            color = Color.White.copy(alpha = 0.5f), style = MaterialTheme.typography.bodySmall,
+            color = p.muted, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
+    }
     }
 }
 
@@ -260,7 +263,7 @@ fun LockScreen(vm: AppViewModel, activity: FragmentActivity, userName: String, b
         if (userName.isNotBlank()) "Hola, $userName" else "Hola",
         if (canUseBiometric) "Pon el dedo en el lector o escribe tu PIN" else "Escribe tu PIN",
         top = {
-            Initials(userName.ifBlank { "?" }.take(1), P.gain, 64.dp)
+            Initials(userName.ifBlank { "?" }.take(1), P.accent, 64.dp)
             Spacer(Modifier.height(16.dp))
         },
     ) {
@@ -275,8 +278,8 @@ fun LockScreen(vm: AppViewModel, activity: FragmentActivity, userName: String, b
             },
             leftKey = if (canUseBiometric) {
                 {
-                    Box(Modifier.size(72.dp).clip(CircleShape).background(P.mint).clickable { askFingerprint() }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Fingerprint, "Usar huella", Modifier.size(32.dp), tint = P.gain)
+                    Box(Modifier.size(72.dp).clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Pasto).clickable { askFingerprint() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Fingerprint, "Usar huella", Modifier.size(32.dp), tint = P.accent)
                     }
                 }
             } else null,

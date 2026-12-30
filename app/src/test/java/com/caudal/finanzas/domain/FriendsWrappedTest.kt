@@ -226,7 +226,7 @@ class FriendsWrappedTest {
         assertTrue(PepeBot.answer("¿qué tiempo hace?", ctx).contains("Prueba con"))
     }
 
-    @Test fun pepeBriefHasNumbersAndQuestion() {
+    @Test fun pepeNumbersForTheApi() {
         val m = YearMonth.from(today)
         val d = FinanceData(
             today, listOf(Account(1, "Santander", AccountType.BANK, 900.0), Account(2, "Robinhood", AccountType.BANK_SAVINGS, 3000.0, interestRate = 5.0)),
@@ -235,13 +235,12 @@ class FriendsWrappedTest {
             emptyList(), emptyList(), emptyList(), emptyList(),
         )
         val fmt: (Double) -> String = { "%.2f €".format(java.util.Locale.ROOT, it) }
-        val t = Pepe.brief("¿En qué puedo recortar?", "Pablo", d, null, null, null, listOf("YouTube ~290.00 € el día 22"), fmt)
-        assertTrue(t.startsWith("Eres Pepe, un pastor"))
+        val t = Pepe.numbers(d, null, null, null, listOf("YouTube ~290.00 € el día 22"), fmt)
+        assertTrue(t.startsWith("Hoy es "))
         assertTrue(t.contains("Santander 900.00 €"))
         assertTrue(t.contains("Robinhood 3000.00 € al 5,0 % TAE"))
         assertTrue(t.contains("Por llegar: YouTube ~290.00 € el día 22"))
         assertTrue(t.contains("sin alquiler ni fijos): 60.00 €. Alquiler y fijos: 700.00 €"))
-        assertTrue(t.endsWith("Mi pregunta: ¿En qué puedo recortar?"))
     }
 
     @Test fun moreCategoriesAndBizum() {

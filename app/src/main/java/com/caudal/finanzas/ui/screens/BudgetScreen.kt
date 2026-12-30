@@ -52,7 +52,6 @@ import com.caudal.finanzas.data.IncomeSource
 import com.caudal.finanzas.data.Settings
 import com.caudal.finanzas.domain.Allocation
 import com.caudal.finanzas.domain.IncomeMath
-import com.caudal.finanzas.ui.Amount
 import com.caudal.finanzas.ui.AmountTrailing
 import com.caudal.finanzas.ui.BrandButton
 import com.caudal.finanzas.ui.CardList
@@ -349,9 +348,6 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
                 }
             }
         }
-        item {
-            ShortcutCard("Análisis completo", "Salud financiera, hábitos, radar, máquina del tiempo…", Icons.Filled.Insights, SeriesColors[1]) { args.onOpen(com.caudal.finanzas.ui.Overlay.INSIGHTS) }
-        }
 
         item {
             SectionTitle("Tus ingresos") {
@@ -393,7 +389,7 @@ fun BudgetScreen(vm: FinanceViewModel, settings: Settings, args: ScreenArgs, onO
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BillsList(bills, allExpenses, categories, accounts, args.onEdit, vm::payBill)
-                    TextButton(onClick = onOpenFuture) { Text("Ver tu futuro día a día →", color = P.accent) }
+                    TextButton(onClick = onOpenFuture) { Text("Ver los próximos cobros →", color = P.accent) }
                 }
             }
         }

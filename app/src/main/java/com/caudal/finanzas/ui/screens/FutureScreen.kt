@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -133,7 +132,7 @@ fun EventRow(e: FlowEvent) {
     )
 }
 
-/** "Tu futuro": saldo previsto día a día con cobros, gastos fijos y tu gasto habitual. */
+/** "Próximos cobros": saldo previsto día a día con cobros, gastos fijos y tu gasto habitual. */
 @Composable
 fun FutureScreen(vm: FinanceViewModel, onEdit: (Editing) -> Unit, onBack: () -> Unit) {
     val planning by vm.planning.collectAsStateWithLifecycle()
@@ -164,7 +163,7 @@ fun FutureScreen(vm: FinanceViewModel, onEdit: (Editing) -> Unit, onBack: () -> 
                 RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack)
                 Spacer(Modifier.width(16.dp))
                 Column {
-                    Text("Tu futuro", style = MaterialTheme.typography.headlineMedium, color = P.ink)
+                    Text("Próximos cobros", style = MaterialTheme.typography.headlineMedium, color = P.ink)
                     Text("Cuánto tendrás disponible cada día", style = MaterialTheme.typography.bodySmall, color = P.muted)
                 }
             }

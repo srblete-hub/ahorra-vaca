@@ -131,34 +131,5 @@ object Anomalies {
     }
 }
 
-// ---------- 4. Simulador de compras ----------
-
-data class PurchaseOption(val title: String, val cost: Double, val goalDelayDays: Int?, val perDayAfter: Double?, val note: String)
-
-object PurchaseSimulator {
-    /** Comprar ahora, esperar un mes (pagándolo con lo que apartes) o una alternativa más barata. */
-    fun compare(price: Double, cheaper: Double, d: FinanceData, plan: BankPlan?, goals: List<GoalStatus>, fmt: (Double) -> String): List<PurchaseOption> {
-        val goal = goals.firstOrNull { !it.done }
-        // Lo que tardas en volver a ahorrar ese dinero a tu ritmo, en días.
-        fun delay(cost: Double): Int? = if (goal == null || goal.pace <= 0) null else (cost / goal.pace * 30.4).toInt()
-        fun perDay(cost: Double) = plan?.let { p -> (p.spendable - cost) / max(1, p.days) }
-        return listOf(
-            PurchaseOption("Comprarlo ahora", price, delay(price), perDay(price),
-                perDay(price)?.let { if (it < 0) "Te pasarías ${fmt(-it * max(1, plan!!.days))} de lo que puedes gastar este mes." else "Te quedarían ${fmt(it)} al día hasta fin de mes." } ?: ""),
-            PurchaseOption("Esperar tres meses", price, delay(price), plan?.let { p -> p.spendable / max(1, p.days) },
-                "Apartas ${fmt(price / 3)} al mes y lo compras sin tocar tu ahorro" + (if (goal != null) "; tu objetivo se retrasa igual, pero sin quedarte justo." else ".")),
-            PurchaseOption("Alternativa más barata", cheaper, delay(cheaper), perDay(cheaper), "Te ahorras ${fmt(price - cheaper)}."),
-        )
-    }
-
-    /** Días que se retrasa la fecha del objetivo si gastas [cost] hoy. */
-    fun goalDelayText(days: Int?, goalName: String?): String = when {
-        days == null || goalName == null -> "Sin objetivo para comparar"
-        days <= 0 -> "No retrasa \"$goalName\""
-        days < 31 -> "\"$goalName\" llega $days días más tarde"
-        else -> "\"$goalName\" llega ${days / 30} ${if (days / 30 == 1) "mes" else "meses"} más tarde"
-    }
-}
-
 /** Fecha en la que se completaría cada objetivo, recalculada con tus ingresos y gastos reales. */
 fun monthsBetween(a: LocalDate, b: LocalDate) = ChronoUnit.MONTHS.between(a.withDayOfMonth(1), b.withDayOfMonth(1)).toInt()

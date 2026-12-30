@@ -23,12 +23,6 @@ data class CoinStats(
     val circulating: Double?, val maxSupply: Double?,
 )
 
-/** Una moneda en tendencia en CoinGecko (lo más buscado). */
-data class TrendingCoin(val id: String, val symbol: String, val name: String, val rank: Int?, val change24h: Double?)
-
-/** Un hilo de Reddit: título, votos, comentarios y enlace. */
-data class RedditPost(val title: String, val score: Int, val comments: Int, val url: String)
-
 /** Una vela: apertura, máximo, mínimo y cierre de un tramo. */
 data class Candle(val open: Double, val high: Double, val low: Double, val close: Double)
 
@@ -152,29 +146,6 @@ object PriceService {
         )
     }
     @Volatile var statsOverride: ((String) -> CoinStats)? = null
-
-    /** Lo más buscado en CoinGecko ahora mismo (gratis). */
-    suspend fun trending(): List<TrendingCoin> = withContext(Dispatchers.IO) {
-        trendingOverride?.let { return@withContext it() }
-        val coins = JSONObject(get("https://api.coingecko.com/api/v3/search/trending")).getJSONArray("coins")
-        (0 until coins.length()).map { i ->
-            val it = coins.getJSONObject(i).getJSONObject("item")
-            val change = it.optJSONObject("data")?.optJSONObject("price_change_percentage_24h")?.optDouble("eur")?.takeIf { v -> !v.isNaN() }
-            TrendingCoin(it.getString("id"), it.getString("symbol").uppercase(), it.getString("name"), it.optInt("market_cap_rank").takeIf { r -> r > 0 }, change)
-        }
-    }
-    @Volatile var trendingOverride: (() -> List<TrendingCoin>)? = null
-
-    /** Hilos más populares de un subreddit (JSON público de Reddit, gratis y sin cuenta). */
-    suspend fun redditHot(sub: String, limit: Int = 60): List<RedditPost> = withContext(Dispatchers.IO) {
-        redditOverride?.let { return@withContext it(sub) }
-        val children = JSONObject(get("https://www.reddit.com/r/${enc(sub)}/hot.json?limit=$limit&raw_json=1")).getJSONObject("data").getJSONArray("children")
-        (0 until children.length()).map { i ->
-            val d = children.getJSONObject(i).getJSONObject("data")
-            RedditPost(d.optString("title"), d.optInt("score"), d.optInt("num_comments"), "https://www.reddit.com" + d.optString("permalink"))
-        }.filter { it.title.isNotBlank() }
-    }
-    @Volatile var redditOverride: ((String) -> List<RedditPost>)? = null
 
     /** Para pruebas sin internet: velas inventadas. */
     @Volatile var ohlcOverride: ((String, Int) -> List<Candle>)? = null

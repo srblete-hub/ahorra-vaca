@@ -14,43 +14,33 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.caudal.finanzas.domain.GoalStatus
-import com.caudal.finanzas.domain.PepeTip
-import com.caudal.finanzas.domain.WeeklyRead
 import com.caudal.finanzas.ui.LocalMoney
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -85,66 +75,6 @@ private fun PillButton(text: String, dark: Boolean, modifier: Modifier = Modifie
         modifier.clip(CircleShape).background(if (dark) Ink else Chip).clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (dark) Color.White else Ink) }
-}
-
-/** "Pepe te recomienda": pasar una cantidad segura al ahorro esta semana. */
-@Composable
-fun PepeTipCard(tip: PepeTip, onMove: () -> Unit, onLater: () -> Unit) {
-    val money = LocalMoney.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Color.White).padding(24.dp)) {
-        SparkLabel("Pepe te recomienda")
-        Text(tip.text, fontSize = 22.sp, lineHeight = 28.sp, fontFamily = Serif, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 16.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("Pasar ${money.format(tip.amount).substringBefore(',')} €", true, Modifier.weight(1f), onMove)
-            PillButton("Ahora no", false, Modifier.weight(1f), onLater)
-        }
-    }
-}
-
-/** "Lectura semanal": tarjetas deslizables con en qué se te fue el dinero esta semana. */
-@Composable
-fun WeeklyReadCard(r: WeeklyRead, onLimit: (com.caudal.finanzas.domain.SpendTag) -> Unit, onDetails: (com.caudal.finanzas.domain.SpendTag) -> Unit) {
-    val pager = rememberPagerState { r.insights.size }
-    val range = "${r.from.dayOfMonth}–${r.to.dayOfMonth} ${r.to.month.getDisplayName(java.time.format.TextStyle.SHORT, ES).trimEnd('.')}".uppercase(ES)
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFFF6F1E6), Color(0xFFDCEBD3))))
-            .padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("LECTURA SEMANAL · $range", fontSize = 11.sp, letterSpacing = 2.sp, color = Muted)
-        Text("En qué se te fue el dinero sin darte cuenta", fontSize = 26.sp, lineHeight = 32.sp, fontFamily = Serif, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-        HorizontalPager(pager, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 32.dp), pageSpacing = 16.dp, modifier = Modifier.padding(top = 8.dp)) { i ->
-            val ins = r.insights[i]
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White).padding(24.dp)) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape)
-                        .background(Brush.radialGradient(if (ins.up) listOf(Color(0xFFF5A3B4), Color(0xFFE0607A), Color(0xFFC2415C)) else listOf(Color(0xFF9FC9A8), Color(0xFF2E6B3F), Color(0xFF1F4D2C)), center = Offset(30f, 26f))),
-                    contentAlignment = Alignment.Center,
-                ) { Text("${i + 1}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White) }
-                Text(ins.title, fontSize = 22.sp, lineHeight = 28.sp, fontFamily = Serif, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 16.dp))
-                Text(ins.detail, fontSize = 14.sp, lineHeight = 20.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
-                Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ins.checks.forEach { c ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = Ink)
-                            Spacer(Modifier.width(8.dp))
-                            Text(c, fontSize = 14.sp, color = Ink)
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (ins.up) PillButton("Poner límite", true, Modifier.weight(1f)) { onLimit(ins.tag) }
-                    PillButton("Detalles", false, Modifier.weight(1f)) { onDetails(ins.tag) }
-                }
-            }
-        }
-        if (r.insights.size > 1) Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(r.insights.size) { i ->
-                Box(Modifier.size(width = if (i == pager.currentPage) 24.dp else 8.dp, height = 8.dp).clip(CircleShape).background(if (i == pager.currentPage) Ink else Color(0x33000000)))
-            }
-        }
-    }
 }
 
 /** Objetivo de ahorro al estilo de la referencia: cabecera bronce con el anillo, acciones y el detalle con las semanas. */

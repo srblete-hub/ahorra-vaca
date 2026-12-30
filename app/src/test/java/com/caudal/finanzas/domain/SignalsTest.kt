@@ -101,48 +101,6 @@ class SignalsTest {
         assertTrue(SavingProfile.spendFactor(3) < SavingProfile.spendFactor(0))
     }
 
-    @Test fun circlesAreWeightedAndMaturityRewardsGoodHabits() {
-        val d = data()
-        val circles = FinancialCircles.of(d, null, null, emptyList(), margin = 80.0, fmt = fmt)
-        assertEquals(listOf("stability", "control", "progress"), circles.map { it.key })
-        circles.forEach { c ->
-            assertEquals(1.0, c.factors.sumOf { it.weight }, 0.001)
-            assertTrue(c.score in 0.0..100.0)
-            assertTrue(c.nextStep.isNotBlank())
-        }
-        // Sin objetivos, el progreso es provisional (no se inventa).
-        assertTrue(circles.last().provisional)
-        assertTrue(circles.last().factors.first { it.name == "Camino a tus objetivos" }.score == null)
-        // Con 4 meses de historial la confianza es 4/6: ningún círculo puede llegar a 100.
-        circles.forEach { assertTrue(it.score < 100.0 && it.confidence < 1.0) }
-        // Curvas: el colchón tiene rendimientos decrecientes y nunca llega a 100.
-        assertEquals(69.9, FinancialCircles.saturate(3.0, 2.5), 0.1)
-        assertEquals(90.9, FinancialCircles.saturate(6.0, 2.5), 0.1)
-        assertTrue(FinancialCircles.saturate(24.0, 2.5) < 100.0)
-        assertEquals(50.0, FinancialCircles.logistic(1.15, 1.15, 4.0), 0.001)
-        assertEquals("Ha subido 6 puntos desde la semana pasada.", FinancialCircles.changeText(70.0, 64.0))
-        // Edad financiera: ahorrar mucho te hace "mayor" (más madura).
-        val age = FinancialAging.evaluate(30, d, null)
-        assertTrue(age.factors.first { it.name == "Capacidad de ahorro" }.years > 0)
-        assertTrue(age.pace > 1.0)
-    }
-
-    @Test fun buzzCountsMentionsAndTone() {
-        val posts = listOf(
-            com.caudal.finanzas.data.RedditPost("Solana breakout: new ATH incoming, very bullish", 900, 120, "u1"),
-            com.caudal.finanzas.data.RedditPost("SOL adoption keeps growing after the ETF approval", 400, 80, "u2"),
-            com.caudal.finanzas.data.RedditPost("Dogecoin crash: another dump, bearish week", 300, 60, "u3"),
-            com.caudal.finanzas.data.RedditPost("What wallet do you use?", 50, 10, "u4"),
-        )
-        val trending = listOf(com.caudal.finanzas.data.TrendingCoin("solana", "SOL", "Solana", 5, 6.2))
-        val buzz = BuzzAnalyzer.analyze(posts, trending)
-        val sol = buzz.items.first { it.symbol == "SOL" }
-        assertEquals(2, sol.mentions)
-        assertTrue(sol.positivity > 0.6)
-        assertTrue(buzz.items.first { it.symbol == "DOGE" }.positivity < 0.4)
-        assertEquals("SOL", buzz.featured?.symbol)
-    }
-
     @Test fun persistentTrendIsDetected() {
         val monday = today.minusDays(4)
         // 8 semanas a 20 € de gasolina y las 4 últimas a 45 €.

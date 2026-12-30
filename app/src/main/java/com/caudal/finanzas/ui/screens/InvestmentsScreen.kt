@@ -20,14 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
@@ -102,22 +99,6 @@ fun symbolColor(symbol: String): Color = when (symbol.uppercase()) {
     else -> listOf(Color(0xFF1E9D57), Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFFEF6C4A), Color(0xFF14B8A6), Color(0xFFE5578A))[Math.floorMod(symbol.hashCode(), 6)]
 }
 
-/** Acciones conocidas para mirar precios aunque no tengas ninguna. Solo para ver: no se compra nada. */
-val MARKET = listOf(
-    "AAPL" to "Apple", "MSFT" to "Microsoft", "NVDA" to "Nvidia", "AMZN" to "Amazon", "GOOGL" to "Alphabet (Google)",
-    "META" to "Meta", "TSLA" to "Tesla", "NFLX" to "Netflix", "MCD" to "McDonald's", "DIS" to "Walt Disney",
-    "KO" to "Coca-Cola", "SAN.MC" to "Banco Santander", "ITX.MC" to "Inditex", "IBE.MC" to "Iberdrola", "BBVA.MC" to "BBVA",
-)
-
-/** Criptos conocidas (id de CoinGecko, símbolo, nombre) para mirar aunque no tengas. */
-val CRYPTO_MARKET = listOf(
-    Triple("bitcoin", "BTC", "Bitcoin"), Triple("ethereum", "ETH", "Ethereum"), Triple("solana", "SOL", "Solana"),
-    Triple("ripple", "XRP", "XRP"), Triple("binancecoin", "BNB", "BNB"), Triple("dogecoin", "DOGE", "Dogecoin"),
-    Triple("cardano", "ADA", "Cardano"), Triple("tron", "TRX", "TRON"), Triple("chainlink", "LINK", "Chainlink"),
-    Triple("avalanche-2", "AVAX", "Avalanche"), Triple("polkadot", "DOT", "Polkadot"), Triple("litecoin", "LTC", "Litecoin"),
-    Triple("sui", "SUI", "Sui"), Triple("shiba-inu", "SHIB", "Shiba Inu"), Triple("pepe", "PEPE", "Pepe"),
-)
-
 /** Precio de una cripto en dólares (así se cotizan): "$61.234,50", con más decimales si vale menos de 1 $. */
 fun usd(v: Double): String = "$" + when {
     v >= 1 -> String.format(Locale.forLanguageTag("es-ES"), "%,.2f", v)
@@ -125,24 +106,6 @@ fun usd(v: Double): String = "$" + when {
     else -> String.format(Locale.forLanguageTag("es-ES"), "%.8f", v).trimEnd('0')
 }
 fun usdSigned(v: Double) = (if (v >= 0) "+" else "−") + usd(kotlin.math.abs(v))
-
-/** Una fila del mercado: id (ticker o id de CoinGecko), etiqueta corta, nombre, precio, cambio y minigráfico. */
-private data class MarketRow(val id: String, val label: String, val name: String, val price: Double?, val change: Double?, val spark: List<Double>)
-
-/** Una acción ("w:TICKER") o cripto ("wc:id") que miras sin tenerla. */
-private fun watchPosition(key: String): Position? {
-    if (key.startsWith("wc:")) {
-        val parts = key.removePrefix("wc:").split('|')
-        val id = parts[0]
-        val (_, sym, name) = CRYPTO_MARKET.firstOrNull { it.first == id }
-            ?: Triple(id, parts.getOrNull(1) ?: id.uppercase(), parts.getOrNull(2) ?: id.replaceFirstChar { it.uppercase() })
-        return Position(key, true, id, sym, name, 0.0, 0.0, 0.0, Editing.CryptoForm(com.caudal.finanzas.data.CryptoHolding(coinId = id, symbol = sym, name = name, amount = 0.0, avgBuyPrice = 0.0)))
-    }
-    if (!key.startsWith("w:")) return null
-    val t = key.removePrefix("w:")
-    val name = MARKET.firstOrNull { it.first == t }?.second ?: t
-    return Position(key, false, t, t, name, 0.0, 0.0, 0.0, Editing.StockForm(com.caudal.finanzas.data.StockHolding(ticker = t, name = name, shares = 0.0, avgBuyPrice = 0.0)))
-}
 
 /** Una posición, cripto o acción, con lo necesario para pintarla. */
 private data class Position(
@@ -200,31 +163,11 @@ fun InvestmentsScreen(vm: FinanceViewModel, args: ScreenArgs, kind: InvestKind, 
     LaunchedEffect(kind) { vm.refreshIfStale() }
     // Cripto: los minigráficos salen de una sola llamada al mercado (CoinGecko gratis limita las consultas).
     LaunchedEffect(kind, positions.map { it.key }) { positions.filter { !it.isCrypto }.forEach { vm.loadHistory(it.symbol, false, it.apiId, 1) } }
-    LaunchedEffect(kind) {
-        if (kind == InvestKind.STOCKS) MARKET.forEach { vm.loadHistory(it.first, false, it.first, 1) }
-        else vm.loadMarkets((CRYPTO_MARKET.map { it.first } + positions.filter { it.isCrypto }.map { it.apiId }).distinct())
+    LaunchedEffect(kind, positions.map { it.key }) {
+        if (kind == InvestKind.CRYPTO) positions.filter { it.isCrypto }.map { it.apiId }.distinct().takeIf { it.isNotEmpty() }?.let(vm::loadMarkets)
     }
-    val recent by vm.recentTickers.collectAsStateWithLifecycle()
     val markets by vm.cryptoMarkets.collectAsStateWithLifecycle()
-    val marketRows = if (kind == InvestKind.STOCKS) MARKET.map { (t, n) ->
-        val h = history["$t:1"].orEmpty()
-        MarketRow(t, t.substringBefore('.'), n, h.lastOrNull(), h.takeIf { it.size >= 2 }?.let { (it.last() / it.first() - 1) * 100 }, h)
-    } else CRYPTO_MARKET.map { (id, sym, n) ->
-        val m = markets.firstOrNull { it.id == id }
-        MarketRow(id, sym, n, m?.price, m?.change24h, m?.spark.orEmpty())
-    }
-    val marketNote = if (kind == InvestKind.STOCKS) "Precios de Yahoo Finance, con retraso. Solo para mirar: aquí no se compra ni se vende."
-        else "Precio de cada moneda en dólares (CoinGecko). Lo que tienes tú, en euros. Solo para mirar: aquí no se compra ni se vende."
-    val marketFmt: (Double) -> String = if (kind == InvestKind.STOCKS) money::format else ::usd
     fun coinUsd(p: Position) = if (p.isCrypto) markets.firstOrNull { it.id == p.apiId }?.price else null
-    val openMarket: (String) -> Unit = { id ->
-        vm.markViewed(id)
-        onOpenHolding(
-            if (kind == InvestKind.STOCKS) positions.firstOrNull { !it.isCrypto && it.symbol.equals(id, true) }?.key ?: "w:$id"
-            else positions.firstOrNull { it.isCrypto && it.apiId == id }?.key ?: "wc:$id",
-        )
-    }
-    var buzzOpen by rememberSaveable { mutableStateOf(false) }
 
     val value = positions.sumOf { it.value }
     val cost = positions.sumOf { it.cost }
@@ -264,32 +207,11 @@ fun InvestmentsScreen(vm: FinanceViewModel, args: ScreenArgs, kind: InvestKind, 
         }
 
         if (positions.isEmpty()) {
-            marketItems(marketRows, recent, openMarket, marketNote, marketFmt)
-            return@LazyColumn
             item {
                 if (kind == InvestKind.CRYPTO) EmptyState(Icons.Filled.CurrencyBitcoin, "Sin criptomonedas", "Pulsa + y pon cuánto dinero tienes en cada una: la cantidad se calcula sola con el precio en vivo.")
                 else EmptyState(Icons.AutoMirrored.Filled.TrendingUp, "Sin acciones", "Pulsa + y añade tus acciones o ETF con su ticker (AAPL, SAN.MC, VWCE.DE…).")
             }
             return@LazyColumn
-        }
-
-        // ---------- ¿De qué se está hablando? (solo cripto) ----------
-        if (kind == InvestKind.CRYPTO) item {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(com.caudal.finanzas.ui.Vaca.Tinta).clickable { buzzOpen = true; vm.loadBuzz() }.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(com.caudal.finanzas.ui.Vaca.Pasto), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Newspaper, null, Modifier.size(24.dp), tint = com.caudal.finanzas.ui.Vaca.Prado)
-                }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("¿De qué se está hablando?", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Leche)
-                    Text("Tendencias de CoinGecko y lo más votado en Reddit", fontSize = 14.sp, color = com.caudal.finanzas.ui.Vaca.Leche.copy(alpha = 0.7f))
-                }
-                Spacer(Modifier.width(8.dp))
-                Text("Ver", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.Vaca.Pasto)
-            }
         }
 
         // ---------- Favoritas: tarjetas crema; el color solo en la línea (verde si sube, rosa si baja) ----------
@@ -349,17 +271,8 @@ fun InvestmentsScreen(vm: FinanceViewModel, args: ScreenArgs, kind: InvestKind, 
                 }
             }
         }
-        marketItems(marketRows, recent, openMarket, marketNote, marketFmt)
+        item { Text(if (kind == InvestKind.STOCKS) "Precios de Yahoo Finance, con retraso." else "Precio de cada moneda en dólares (CoinGecko); lo tuyo, en euros.", fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(horizontal = 4.dp)) }
     }
-    // (las acciones del mercado van al final de la lista cuando ya tienes acciones)
-    if (buzzOpen) BuzzSheet(vm, onOpenCoin = { b ->
-        val id = b.coinId ?: CRYPTO_MARKET.firstOrNull { it.second.equals(b.symbol, true) }?.first
-        if (id != null) {
-            buzzOpen = false
-            vm.markViewed(id)
-            onOpenHolding(positions.firstOrNull { it.isCrypto && it.apiId == id }?.key ?: "wc:$id|${b.symbol}|${b.name}")
-        }
-    }) { buzzOpen = false }
 }
 
 /** Ficha de una inversión: precio, gráfico de línea o velas, máximos y mínimos y tu posición. */
@@ -367,7 +280,7 @@ fun InvestmentsScreen(vm: FinanceViewModel, args: ScreenArgs, kind: InvestKind, 
 fun HoldingDetailScreen(vm: FinanceViewModel, key: String, dayChanges: Map<String, Double>, onEdit: (Editing) -> Unit, onBack: () -> Unit) {
     val money = LocalMoney.current
     val history by vm.history.collectAsStateWithLifecycle()
-    val p = (positionsOf(vm, null).firstOrNull { it.key == key } ?: watchPosition(key))?.let { q ->
+    val p = positionsOf(vm, null).firstOrNull { it.key == key }?.let { q ->
         if (q.price > 0) q else q.copy(price = history["${q.symbol}:1"]?.lastOrNull() ?: history.entries.firstOrNull { it.key.startsWith(q.symbol + ":") }?.value?.lastOrNull() ?: 0.0)
     }
     if (p == null) { LaunchedEffect(Unit) { onBack() }; return }
@@ -529,28 +442,7 @@ fun HoldingDetailScreen(vm: FinanceViewModel, key: String, dayChanges: Map<Strin
             }
         }
 
-        // ---------- Por qué se habla de ella y dónde comprarla (cripto) ----------
-        if (p.isCrypto) item {
-            val buzzState by vm.buzz.collectAsStateWithLifecycle()
-            val b = buzzState.second?.items?.firstOrNull { it.coinId == p.apiId || it.symbol.equals(p.symbol, true) }
-            if (b != null) MCard {
-                Text("Por qué se habla de ella", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val c = when (b.tone) { "positivo" -> P.gain; "negativo" -> P.loss; else -> P.muted }
-                    Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 4.dp)) { Text("Tono ${b.tone}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c) }
-                    if (b.trending) Box(Modifier.clip(RoundedCornerShape(50)).background(com.caudal.finanzas.ui.SeriesColors[1].copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 4.dp)) { Text("En tendencia", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = com.caudal.finanzas.ui.SeriesColors[1]) }
-                }
-                Text(reason(b), fontSize = 14.sp, color = P.ink, modifier = Modifier.padding(top = 8.dp))
-                val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                b.posts.take(4).forEach { h ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { runCatching { uri.openUri(h.url) } }.padding(vertical = 8.dp)) {
-                        Text("“${h.title}”", fontSize = 14.sp, color = P.ink, maxLines = 3)
-                        Text("▲ ${h.score} · ${h.comments} comentarios · Reddit", fontSize = 12.sp, color = P.muted)
-                    }
-                }
-                Text("Resume la conversación; no es una recomendación de inversión.", fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(top = 8.dp))
-            }
-        }
+        // ---------- Dónde se puede comprar o vender ----------
         if (p.isCrypto) item {
             LaunchedEffect(p.apiId) { vm.loadExchanges(p.apiId) }
             val ex by vm.exchanges.collectAsStateWithLifecycle()
@@ -689,128 +581,4 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCandles(area: C
         val top = area.y(maxOf(c.open, c.close)); val bottom = area.y(minOf(c.open, c.close))
         drawRect(color, Offset(x - body / 2, top), Size(body, (bottom - top).coerceAtLeast(2f)))
     }
-}
-
-/** "¿De qué se está hablando?": monedas con más conversación y su tono, y los titulares más votados. */
-@Composable
-private fun BuzzSheet(vm: FinanceViewModel, onOpenCoin: (com.caudal.finanzas.domain.BuzzItem) -> Unit, onDismiss: () -> Unit) {
-    val state by vm.buzz.collectAsStateWithLifecycle()
-    val (loading, buzz) = state
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    com.caudal.finanzas.ui.FormSheet("¿De qué se está hablando?", onDismiss, primary = null) {
-        Text("Lo más buscado en CoinGecko y los hilos más votados de r/CryptoCurrency y r/CryptoMarkets, ahora mismo.", fontSize = 14.sp, color = P.muted)
-        when {
-            loading && buzz == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = P.gain); Spacer(Modifier.width(8.dp))
-                Text("Leyendo CoinGecko y Reddit…", fontSize = 14.sp, color = P.ink)
-            }
-            buzz == null -> Text("No he podido conectar. Inténtalo de nuevo con internet.", fontSize = 14.sp, color = P.muted)
-            else -> {
-                buzz.featured?.let { f ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Pastels[1]).clickable { onOpenCoin(f) }.padding(16.dp)) {
-                        Text("Más ruido positivo", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = OnPastel.copy(alpha = 0.7f))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Initials(f.symbol, symbolColor(f.symbol), 40.dp); Spacer(Modifier.width(8.dp))
-                            Text("${f.name} (${f.symbol})", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = OnPastel)
-                        }
-                        Text(reason(f), fontSize = 14.sp, color = OnPastel, modifier = Modifier.padding(top = 8.dp))
-                        Text("Ver gráfico, por qué se habla y dónde comprarla ›", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnPastel, modifier = Modifier.padding(top = 8.dp))
-                    }
-                }
-                Text("Monedas de las que se habla", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-                buzz.items.take(8).forEach { b ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onOpenCoin(b) }.padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Initials(b.symbol, symbolColor(b.symbol), 40.dp); Spacer(Modifier.width(8.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("${b.name} · ${b.symbol}", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.ink, maxLines = 1)
-                            Text(reason(b), fontSize = 12.sp, color = P.muted, maxLines = 2)
-                        }
-                        val c = when (b.tone) { "positivo" -> P.gain; "negativo" -> P.loss; else -> P.muted }
-                        Text(b.tone, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c)
-                    }
-                }
-                if (buzz.headlines.isNotEmpty()) {
-                    Text("Titulares más votados", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-                    buzz.headlines.forEach { h ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { runCatching { uri.openUri(h.url) } }.padding(vertical = 8.dp)) {
-                            Text(h.title, fontSize = 14.sp, color = P.ink, maxLines = 3)
-                            Text("▲ ${h.score} · ${h.comments} comentarios · Reddit", fontSize = 12.sp, color = P.muted)
-                        }
-                    }
-                }
-                androidx.compose.material3.TextButton(onClick = { vm.loadBuzz(force = true) }) { Text(if (loading) "Actualizando…" else "Actualizar", color = P.accent) }
-            }
-        }
-        Text(
-            "Esto resume de qué se habla; no es una recomendación de inversión. Que una moneda tenga buen ambiente no significa que vaya a subir: el hype también hunde precios.",
-            fontSize = 12.sp, color = P.muted,
-        )
-    }
-}
-
-private fun reason(b: com.caudal.finanzas.domain.BuzzItem): String = listOfNotNull(
-    if (b.mentions > 0) "${b.mentions} ${if (b.mentions == 1) "hilo" else "hilos"} en Reddit (${b.votes} votos), tono ${b.tone}" else null,
-    if (b.trending) "en tendencia en CoinGecko" else null,
-    b.change24h?.let { "${signedPct(it)} en 24 h" },
-).joinToString(" · ")
-
-/** Vistas recientemente (tarjetas) y las más populares (lista), con precio y cambio del día. */
-private fun androidx.compose.foundation.lazy.LazyListScope.marketItems(
-    rows: List<MarketRow>,
-    recent: List<String>,
-    onOpen: (String) -> Unit,
-    note: String,
-    fmt: (Double) -> String,
-) {
-    val seen = recent.filter { r -> rows.any { it.id == r } }
-    val cards = (seen + rows.map { it.id }).distinct().take(6).mapNotNull { id -> rows.firstOrNull { it.id == id } }
-    val up = Color(0xFF3B82F6)
-    item { Text(if (seen.isEmpty()) "Para echar un vistazo" else "Vistas recientemente", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
-    item {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            cards.forEach { r ->
-                Column(
-                    Modifier.width(158.dp).clip(RoundedCornerShape(24.dp)).background(P.card).border(1.dp, P.cardBorder, RoundedCornerShape(24.dp))
-                        .clickable { onOpen(r.id) }.padding(16.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Initials(r.label, symbolColor(r.label), 40.dp)
-                        Spacer(Modifier.width(8.dp))
-                        if (r.spark.size >= 2) Spark(r.spark, if (r.change != null && r.change < 0) P.loss else up, Modifier.weight(1f).height(32.dp))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(r.label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = P.ink)
-                    Text(r.name, fontSize = 14.sp, color = P.muted, maxLines = 1)
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.price?.let(fmt) ?: "…", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink, maxLines = 1)
-                        r.change?.let { Text((if (it >= 0) "▲ " else "▼ ") + signedPct(kotlin.math.abs(it)).removePrefix("+"), fontSize = 12.sp, color = if (it >= 0) up else P.loss) }
-                    }
-                }
-            }
-        }
-    }
-    item { Text("Las más populares", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = P.ink, modifier = Modifier.padding(start = 4.dp, top = 8.dp)) }
-    item {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(P.card).border(1.dp, P.cardBorder, RoundedCornerShape(24.dp)).padding(vertical = 8.dp)) {
-            rows.forEach { r ->
-                Row(Modifier.fillMaxWidth().clickable { onOpen(r.id) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Initials(r.label, symbolColor(r.label), 40.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(r.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink, maxLines = 1)
-                        Text(r.label, fontSize = 14.sp, color = P.muted)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(r.price?.let(fmt) ?: "…", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-                        r.change?.let { Text((if (it >= 0) "▲ " else "▼ ") + signedPct(kotlin.math.abs(it)).removePrefix("+"), fontSize = 14.sp, color = if (it >= 0) up else P.loss) }
-                    }
-                }
-            }
-        }
-    }
-    item { Text(note, fontSize = 12.sp, color = P.muted, modifier = Modifier.padding(horizontal = 4.dp)) }
 }

@@ -67,13 +67,6 @@ class ExtrasTest {
         assertEquals(3, Challenges.suggest(data(emptyList())).size)
     }
 
-    @Test fun roundUpUsesLastClosedWeek() {
-        // Semana pasada: lunes 9 a domingo 15.
-        val d = data(listOf(e(3.40, "Café", LocalDate.of(2026, 11, 10)), e(9.99, "Libro", LocalDate.of(2026, 11, 15)), e(2.0, "Pan", LocalDate.of(2026, 11, 12)), e(7.30, "Hoy", today)))
-        assertEquals(LocalDate.of(2026, 11, 9), RoundUp.lastWeek(today))
-        assertEquals(0.61, RoundUp.of(d), 0.001)
-    }
-
     @Test fun compareSameDaysOfLastMonth() {
         val d = data(listOf(
             e(50.0, "Mercadona", today.minusDays(2)), e(20.0, "Bar", today.minusDays(1)),

@@ -61,23 +61,10 @@ import kotlin.math.sin
 @Config(sdk = [35], qualifiers = "w400dp-h880dp-xxhdpi")
 @OptIn(ExperimentalRoborazziApi::class, ExperimentalTestApi::class)
 class AppTourTest {
-    // La parte social va contra un servidor en memoria (sin internet).
     init {
-        com.caudal.finanzas.social.Social.overrideForTests(com.caudal.finanzas.social.InMemorySocialBackend())
         // Historial de precios inventado (sin internet): cada moneda con su forma.
         com.caudal.finanzas.data.PriceService.statsOverride = { _ ->
             com.caudal.finanzas.data.CoinStats(2, 3.2e11, 1.4e10, 2710.0, 2598.0, 4100.0, -35.4, 3.1, -6.8, 22.5, 1.2e8, null)
-        }
-        com.caudal.finanzas.data.PriceService.trendingOverride = {
-            listOf(com.caudal.finanzas.data.TrendingCoin("solana", "SOL", "Solana", 5, 6.2), com.caudal.finanzas.data.TrendingCoin("pepe", "PEPE", "Pepe", 30, -4.0))
-        }
-        com.caudal.finanzas.data.PriceService.redditOverride = { _ ->
-            listOf(
-                com.caudal.finanzas.data.RedditPost("Solana breakout: new ATH incoming, very bullish", 900, 120, "https://www.reddit.com/r/x/1"),
-                com.caudal.finanzas.data.RedditPost("SOL adoption keeps growing after the ETF approval", 400, 80, "https://www.reddit.com/r/x/2"),
-                com.caudal.finanzas.data.RedditPost("Bitcoin holds 60k while ETF inflows rise", 650, 140, "https://www.reddit.com/r/x/3"),
-                com.caudal.finanzas.data.RedditPost("Dogecoin crash: another dump, bearish week", 300, 60, "https://www.reddit.com/r/x/4"),
-            )
         }
         com.caudal.finanzas.data.PriceService.ohlcOverride = { id, _ ->
             val seed = Math.floorMod(id.hashCode(), 7)
@@ -87,14 +74,6 @@ class AppTourTest {
                 val c = o + sin(i * 1.7 + seed) * 3
                 com.caudal.finanzas.data.Candle(o * k, (maxOf(o, c) + 1.5) * k, (minOf(o, c) - 1.5) * k, c * k)
             }
-        }
-        com.caudal.finanzas.data.NewsService.override = {
-            val now = System.currentTimeMillis()
-            listOf(
-                com.caudal.finanzas.data.NewsItem("Ethereum cae un 7 % tras la salida masiva de fondos cotizados", "Expansión", "https://example.com/1", now - 40 * 60_000, "La segunda criptomoneda se deja más de un 7 % en una jornada de ventas generalizadas.", "Cripto"),
-                com.caudal.finanzas.data.NewsItem("El BCE baja los tipos de interés 0,25 puntos", "Cinco Días", "https://example.com/2", now - 3 * 3600_000, "", "Economía"),
-                com.caudal.finanzas.data.NewsItem("Inditex dispara su beneficio un 9 % en el trimestre", "El País", "https://example.com/3", now - 5 * 3600_000, "", "Empresas"),
-            )
         }
         com.caudal.finanzas.data.PriceService.exchangesOverride = { _ ->
             listOf(
@@ -280,10 +259,10 @@ class AppTourTest {
         shot("05o_dividir")
         compose.onNodeWithContentDescription("Cerrar").performClick()
         compose.waitUntil(5_000) { !exists("¿Qué gasto divides?") }
-        // Pepe: gráfico de puntos, revisar suscripciones de verdad y deshacer.
-        tab("Pepe")
+        // La vaca: gráfico de puntos, revisar suscripciones de verdad y deshacer.
+        tab("La vaca")
         compose.waitUntil(5_000) { exists("Lo que gastas al mes") }
-        shot("05q_pepe")
+        shot("05q_la_vaca")
         compose.onNodeWithText("Revisar").performClick()
         compose.waitUntil(5_000) { exists("¿Cuál te sobra?") }
         shot("05r_revisar")
@@ -302,18 +281,11 @@ class AppTourTest {
         compose.waitUntil(5_000) { exists("Metas de racha") }
         shot("05b_racha")
         back()
-        // Tu plan (acciones con euros) y Tu futuro.
+        // Tu plan (acciones con euros).
         scrollTo("Ver tu plan")
         compose.onNodeWithText("Ver tu plan", substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5_000) { exists("Salud financiera") }
         shot("05p_plan")
-        scrollTo("Tu futuro")
-        shot("05p2_plan_meses")
-        compose.onNodeWithText("Tu futuro").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { exists("Tus hitos") }
-        shot("05p3_futuro")
-        back()
-        compose.waitUntil(5_000) { exists("Salud financiera") }
         back()
         openCard("Tu leche")
         compose.waitUntil(5_000) { exists("Gana más leche") }
@@ -329,63 +301,20 @@ class AppTourTest {
         shot("05d_leche_tienda")
         back()
         homeTop()
-        scrollTo("LA SEMANA")
-        compose.onNodeWithText("LA SEMANA", substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { exists("Ideal: ~") }
-        shot("28b_panel_ficha_semana")
-        compose.onNodeWithText("Entendido").performScrollTo().performClick()
-        compose.waitUntil(5_000) { !exists("Ideal: ~") }
-        homeTop()
-        tab("Noticias")
-        compose.waitUntil(5_000) { exists("Ethereum cae") }
-        shot("30_noticias")
-        compose.onNodeWithText("¿Cómo me\nafecta?").performClick()
-        compose.waitUntil(5_000) { exists("¿Cómo puede afectarte?") }
-        shot("30b_noticia_me_afecta")
-        compose.onNodeWithText("Entendido").performScrollTo().performClick()
-        compose.waitUntil(5_000) { !exists("¿Cómo puede afectarte?") }
-        compose.onRoot().performTouchInput { swipeUp() }; compose.waitForIdle()
-        compose.onRoot().performTouchInput { swipeUp() }; compose.waitForIdle()
-        compose.onRoot().performTouchInput { swipeUp() }; compose.waitForIdle()
-        compose.waitUntil(5_000) { exists("Te has quedado sin noticias") }
-        shot("30c_noticias_fin")
-        compose.onNodeWithContentDescription("Cerrar").performClick()
-        homeTop()
-        scrollTo("Pregúntale a Pepe")
-        shot("05g_pepe")
-        compose.onNodeWithText("¿En qué puedo recortar?").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { exists("Escribe a Pepe") }
-        // Pepe "escribe" un par de segundos antes de contestar.
-        compose.mainClock.advanceTimeBy(6_000)
-        compose.waitForIdle()
-        shot("05h_pepe_chat")
+        // Preguntarle a la vaca por la gasolina del mes (sin clave contestan las reglas): solo gasolineras.
+        tab("La vaca")
+        compose.waitUntil(5_000) { exists("Pregunta a la vaca") }
+        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("¿Qué me he gastado este mes en gasolina?")
+        compose.onNodeWithContentDescription("Enviar").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        // Tarda un momento en contestar. Lo de Repsol de este mes, sin metro ni tren.
+        compose.waitUntil(15_000) { exists("47,30") }
+        shot("05h_vaca_gasolina")
         tab("Inicio")
-        compose.waitUntil(5_000) { !exists("Escribe a Pepe") }
+        compose.waitUntil(5_000) { !exists("Pregunta a la vaca") }
         scrollTo("Últimos movimientos")
         shot("05_movimientos")
         if (exists("Tus límites del mes")) { scrollTo("Tus límites del mes"); shot("05a_limites") }
         if (exists("Pepe te recomienda")) { scrollTo("Pepe te recomienda"); shot("05a3_pepe_recomienda") }
-        if (exists("LECTURA SEMANAL")) { scrollTo("LECTURA SEMANAL"); shot("05a4_lectura_semanal") }
-        scrollTo("Edad financiera")
-        compose.onNodeWithText("Edad financiera").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { exists("Ritmo de maduración") }
-        shot("26_edad_financiera")
-        scrollTo("Qué te suma")
-        compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performTouchInput { swipeUp() }
-        compose.waitForIdle()
-        shot("26b_edad_factores")
-        back()
-        compose.waitUntil(5_000) { !exists("Ritmo de maduración") }
-
-        // --- ¿Me lo compro? ---
-        scrollTo("¿Me lo compro?")
-        compose.onNodeWithText("¿Me lo compro?").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { exists("¿Cuánto cuesta?") }
-        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("180")
-        compose.waitForIdle()
-        scrollTo("Comprarlo ahora")
-        shot("27_me_lo_compro")
-        back()
         homeTop()
         scrollTo("Gasto detectado")
         shot("05d_inicio_mes")
@@ -394,13 +323,12 @@ class AppTourTest {
         shot("06_inicio_importes_ocultos")
         compose.onNodeWithContentDescription("Mostrar importes").performClick()
 
-        // --- Tu futuro ---
-        scrollTo("Tu futuro")
-        compose.onNodeWithText("Tu futuro").performClick()
+        // --- Próximos cobros (en el menú) ---
+        tab("Próximos cobros")
         compose.waitUntil(5_000) { exists("Lo que viene") }
-        shot("06b_futuro")
+        shot("06b_proximos_cobros")
         scrollTo("Total:")
-        shot("06c_futuro_fijos")
+        shot("06c_proximos_cobros_fijos")
         back()
         homeTop()
 
@@ -484,46 +412,17 @@ class AppTourTest {
         compose.onNodeWithText("Resumen").performClick()
         compose.waitUntil(5_000) { exists("Ha entrado") }
         shot("09_presupuesto")
-        scrollTo("Ver tu futuro")
+        scrollTo("Ver los próximos cobros")
         shot("09a_presupuesto_fijos")
         scrollTo("¿Cuánto quieres ahorrar?")
         shot("09b_presupuesto_reparto")
 
-        // --- En qué se ha ido y análisis ---
+        // --- En qué se ha ido ---
         compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToIndex(0)
         scrollTo("¿En qué se ha ido?")
         shot("09c_gastos_en_que")
         scrollTo("Cuentas con amigos")
         shot("09e_amigos")
-        scrollTo("Análisis completo")
-        shot("09d_gastos_donde")
-        compose.onNodeWithText("Análisis completo").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { exists("Tus números, explicados") }
-        closeCelebration()
-        shot("23_analisis_salud")
-        scrollTo("Dinero recuperable"); shot("23a_recuperable")
-        scrollTo("Gastos recurrentes"); shot("23a1_recurrentes")
-        scrollTo("Tus recibos, semana a semana"); shot("23a3_recibos")
-        scrollTo("Reparte tu nómina"); shot("23a4_nomina")
-        scrollTo("Comparado contigo mismo"); shot("23a2_anomalias")
-        scrollTo("Tu coste de vida real"); shot("23b_analisis_coste")
-        scrollTo("Tus hábitos de gasto"); shot("23c_analisis_habitos")
-        scrollTo("Máquina del tiempo"); shot("23d_analisis_maquina")
-        scrollTo("Gastos que puedes compartir"); shot("23e_analisis_compartir")
-        scrollTo("¿Y si…?"); shot("23f_analisis_ysi")
-        scrollTo("Simulador de decisiones")
-        compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performTouchInput { swipeUp() }
-        compose.waitForIdle()
-        compose.onNodeWithText("Simulador de decisiones").performClick()
-        compose.waitUntil(5_000) { exists("¿Qué pasaría si…?") }
-        shot("24_simulador")
-        scrollTo("Compartir vivienda"); shot("24b_simulador_opciones")
-        // Atrás desde el simulador vuelve al análisis; otra vez, a la pantalla de antes.
-        back()
-        compose.waitUntil(5_000) { !exists("¿Qué pasaría si…?") }
-        back()
-        compose.waitUntil(5_000) { exists("Ha entrado") }
-
 
         compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToIndex(0)
         compose.onNodeWithContentDescription("Añadir").performClick()
@@ -546,20 +445,8 @@ class AppTourTest {
         compose.waitUntil(5_000) { exists("Bitcoin") }
         compose.waitUntil(5_000) { exists("Favoritas") }
         shot("12_cripto")
-        compose.onNodeWithText("¿De qué se está hablando?").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { exists("Más ruido positivo") }
-        shot("12f_de_que_se_habla")
-        compose.onNodeWithText("Ver gráfico, por qué se habla", substring = true).performScrollTo().performClick()
-        compose.waitUntil(5_000) { exists("Precio de") }
-        shot("12h_buzz_ficha")
-        scrollTo("Por qué se habla de ella"); shot("12i_buzz_por_que")
-        scrollTo("Dónde se puede comprar"); compose.waitUntil(5_000) { exists("Binance") }; shot("12j_buzz_donde")
-        back()
-        compose.waitUntil(5_000) { exists("Favoritas") }
         scrollTo("Activos")
         shot("12a_cripto_activos")
-        scrollTo("Las más populares")
-        shot("12g_cripto_mercado")
         compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToIndex(0)
         scrollTo("Activos")
         compose.onAllNodesWithText("Ethereum").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
@@ -570,6 +457,7 @@ class AppTourTest {
         shot("12d_ficha_velas")
         scrollTo("Estadísticas")
         shot("12e_ficha_estadisticas")
+        scrollTo("Dónde se puede comprar"); compose.waitUntil(5_000) { exists("Binance") }; shot("12j_donde_comprar")
         back()
         compose.waitUntil(5_000) { exists("Favoritas") }
         compose.onAllNodesWithText("Bitcoin").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
@@ -585,80 +473,12 @@ class AppTourTest {
         compose.onAllNodesWithText("Acciones").onFirst().performClick()
         compose.waitUntil(5_000) { exists("AAPL") }
         shot("13_acciones")
-        scrollTo("Las más populares")
-        shot("13b_acciones_mercado")
-        compose.onNodeWithText("Netflix").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { exists("No la tienes") }
-        shot("13c_accion_sin_tener")
-        back()
-        compose.waitUntil(5_000) { !exists("No la tienes") }
 
         tab("Perfil")
         compose.waitUntil(5_000) { exists("Racha actual") }
         shot("17_perfil")
         scrollTo("Tu actividad"); shot("17a_perfil_racha")
-        scrollTo("Tu wrapped")
-        compose.onNodeWithText("Tu wrapped").performClick()
-        compose.waitUntil(5_000) { exists("Hola,") }
-        shot("29_wrapped_1")
-        var page = 2
-        while (!exists("TU FICHA DEL MES") && page < 12) {
-            compose.onRoot().performTouchInput { swipeLeft() }
-            compose.waitForIdle()
-            shot("29_wrapped_$page")
-            page++
-        }
-        compose.waitUntil(5_000) { exists("TU FICHA DEL MES") }
-        shot("29z_wrapped_ficha")
-        compose.onNodeWithContentDescription("Cerrar").performClick()
-        compose.waitUntil(5_000) { exists("Racha actual") }
-        scrollTo("Amigos")
-        shot("17b_perfil_logros")
-
-        // --- Amigos ---
-        scrollTo("Crear cuenta o entrar")
-        compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performTouchInput { swipeUp() }
-        compose.waitForIdle()
-        compose.onNodeWithText("Crear cuenta o entrar").performClick()
-        compose.waitUntil(5_000) { exists("Tu cuenta de Ahorra, vaca") }
-        compose.onNode(hasSetTextAction() and hasText("Tu email")).performTextInput("alex@correo.com")
-        shot("18_cuenta")
-        compose.onNodeWithText("Enviarme el código").performClick()
-        compose.waitUntil(5_000) { exists("Mira tu correo") }
-        compose.onNode(hasSetTextAction() and hasText("Código")).performTextInput("123456")
-        compose.onNodeWithText("Entrar").performClick()
-        compose.waitUntil(5_000) { exists("Buscar amigos") }
-        closeCelebration()
-        scrollTo("Tus amigos (")
-        // Hasta el final, para que nada quede debajo de la barra flotante.
-        compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performTouchInput { swipeUp() }
-        compose.waitForIdle()
-        shot("18a_amigos")
-        compose.onNodeWithText("Aceptar").performClick()
-        compose.waitUntil(5_000) { exists("Tus amigos (2)") }
-
-        scrollTo("Buscar amigos")
-        compose.onNodeWithText("Buscar amigos").performClick()
-        compose.onNode(hasSetTextAction() and hasText("@ de tu amigo")).performTextInput("lau")
-        compose.waitUntil(5_000) { exists("@laura.ahorra") }
-        shot("18b_buscar")
-        compose.onNodeWithContentDescription("Añadir a laura.ahorra").performClick()
-        compose.waitUntil(5_000) { exists("Enviada") }
-        compose.onNodeWithContentDescription("Cerrar").performClick()
-        compose.waitUntil(5_000) { !exists("@ de tu amigo") }
-
-        compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performTouchInput { swipeUp() }
-        compose.waitForIdle()
-        compose.onNodeWithText("Ana").performClick()
-        compose.waitUntil(5_000) { exists("Racha de 3") }
-        shot("18c_amigo")
-        compose.onNodeWithContentDescription("Cerrar").performClick()
-        compose.waitUntil(5_000) { !exists("Sus logros") }
-
-        compose.onAllNodes(hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToIndex(0)
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Verificado").fetchSemanticsNodes().isNotEmpty() }
-        shot("18d_perfil_verificado")
-
+        compose.onAllNodes(vertical).onFirst().performScrollToIndex(0); compose.waitForIdle()
         tab("Ajustes")
         compose.waitUntil(5_000) { exists("Pagos con tarjeta") }
         shot("14_ajustes")
@@ -704,7 +524,6 @@ class AppTourTest {
         val bbvaId = dao.accounts().first().first { it.name == "Santander" }.id
         prefs.setCardPayments(true)
         prefs.setCardAccount(bbvaId)
-        prefs.setHandle("alex.ahorra")
 
         // Gastos fijos: el alquiler ya está pagado este mes (hay un gasto "Alquiler" de 650 €).
         val now0 = LocalDate.now()
@@ -798,10 +617,10 @@ class AppTourTest {
             (0 until 5).forEach { k -> dao.upsertExpense(Expense(categoryId = 2, amount = 3.6, note = "Starbucks", epochDay = m.atDay(4 + k * 5).toEpochDay())) }
         }
         dao.upsertExpense(Expense(categoryId = 2, amount = 12.99, note = "Spotify", epochDay = day(1)))
+        dao.upsertExpense(Expense(categoryId = 1, amount = 47.3, note = "Repsol", epochDay = day(2)))
         dao.upsertExpense(Expense(categoryId = 2, amount = 29.99, note = "Amazon", epochDay = day(1)))
         dao.upsertExpense(Expense(categoryId = 2, amount = 29.99, note = "Amazon", epochDay = day(0)))
         listOf(0, 1, 1).forEach { b -> dao.upsertExpense(Expense(categoryId = 2, amount = 2.2, note = "Monster Energy", epochDay = day(b), accountId = bbvaId)) }
-        prefs.setBirthYear(LocalDate.now().year - 29)
         prefs.setDayChanges(mapOf("ETH" to -4.2, "BTC" to 1.3, "SOL" to 3.1, "AAPL" to 0.8, "SAN.MC" to -0.6))
         prefs.setBankPlan(bbvaId, dao.accounts().first().first { it.name == "Robinhood" }.id, 25.0)
     }

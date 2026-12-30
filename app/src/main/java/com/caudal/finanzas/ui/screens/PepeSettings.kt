@@ -36,9 +36,9 @@ fun PepeSettings(vm: FinanceViewModel) {
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     MCard {
-        Text(if (config.hasKey) "La IA de Pepe está conectada" else "Conecta la IA de Pepe", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, color = p.ink)
+        Text(if (config.hasKey) "La IA de la vaca está conectada" else "Conecta la IA de la vaca", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, color = p.ink)
         Text(
-            "Con tu clave de la API de Claude, Pepe entiende lo que le escribas, busca en tus movimientos y apunta, cambia o borra gastos cuando tú lo aceptas. Sin clave contesta con reglas, dentro del móvil.",
+            "Con tu clave de la API de Claude, la vaca entiende lo que le escribas, busca en tus movimientos y apunta, cambia o borra gastos cuando tú lo aceptas. Sin clave contesta con reglas, dentro del móvil.",
             fontSize = 14.sp, lineHeight = 20.sp, color = p.muted, modifier = Modifier.padding(top = 4.dp),
         )
         Spacer(Modifier.height(16.dp))

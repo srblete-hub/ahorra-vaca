@@ -73,19 +73,6 @@ class ActionPlanTest {
         assertEquals(today.withDayOfMonth(1).let { java.time.YearMonth.from(it) }, f.last().month)
     }
 
-    @Test fun forecastGrowsAndEventsChangeIt() {
-        val base = ForecastInput(10000.0, 2000.0, 2000.0, 1500.0, emptyList(), years = 30, target = 100000.0)
-        val r = Forecaster.run(base)
-        assertTrue(r.p10.last() <= r.p50.last() && r.p50.last() <= r.p90.last())
-        assertTrue(r.p50.last() > 10000.0 + 500.0 * 12 * 30) // ahorra 500 €/mes durante 30 años y algo rinde
-        val withHome = Forecaster.run(base.copy(events = listOf(LifeEvent(LifeEventKind.HOME, 5, 40000.0))))
-        assertTrue(withHome.p50.last() < r.p50.last())
-        assertTrue(withHome.successProbability <= r.successProbability)
-        // Los hitos se guardan y se leen igual.
-        val ev = listOf(LifeEvent(LifeEventKind.CHILD, 2, 400.0), LifeEvent(LifeEventKind.RETIRE, 30, 1200.0))
-        assertEquals(ev, LifeEvent.parseAll(LifeEvent.encodeAll(ev)))
-    }
-
     @Test fun weekRecapComparesWithThePreviousWeek() {
         val r = WeekRecaps.of(data())
         assertEquals(60.0, r.spent, 0.01)

@@ -1,5 +1,10 @@
 package com.caudal.finanzas.ui.penny
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.speech.SpeechRecognizer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -19,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -41,6 +49,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.caudal.finanzas.domain.Bills
 import com.caudal.finanzas.domain.FinanceData
 import com.caudal.finanzas.domain.NextCharge
@@ -67,6 +78,19 @@ fun AssistantScreen(
 ) {
     val p = P; val list = rememberLazyListState(); val items = session.items
     var input by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val voice = remember { VoiceInput(context) { input = it } }
+    DisposableEffect(Unit) { onDispose { voice.cancel() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.cancel() }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) voice.start(input) else voice.fail(VoiceInput.NO_PERMISSION) }
+    val talk = {
+        when {
+            voice.listening -> voice.finish()
+            !SpeechRecognizer.isRecognitionAvailable(context) -> voice.fail(VoiceInput.NO_DICTATION)
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> voice.start(input)
+            else -> askMic.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     val rules: (String) -> String = { q -> ctx?.let { PepeBot.answer(q, it) } ?: "Aún estoy cargando tus cuentas. Pregúntame en un momento." }
     val ask = { q: String -> session.ask(q, rules) }
     val cards = 1 + (if (ctx != null) 2 else 0) + (if (subs.isNotEmpty()) 1 else 0)
@@ -96,21 +120,29 @@ fun AssistantScreen(
             }
             // Lo que puedes preguntarle.
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!hasKey) Chip("Conectar la IA de Pepe", accent = true, onClick = onSetKey)
-                else listOf("Apunta un café de 1,50 €", "¿En qué he gastado más esta semana?").forEach { q -> Chip(q) { ask(q) } }
-                (Pepe.QUESTIONS + listOf("¿Puedo gastarme 30 €?", "¿Cuánto gasto en comida?", "Mis suscripciones")).forEach { q -> Chip(q) { ask(q) } }
+                if (!hasKey) Chip("Conectar la IA", accent = true, onClick = onSetKey)
+                else Chip("Apunta un café de 1,50 €") { ask("Apunta un café de 1,50 €") }
+                (listOf("¿Qué me he gastado este mes en gasolina?") + Pepe.QUESTIONS + listOf("¿Puedo gastarme 30 €?", "¿Cuánto gasto en comida?", "Mis suscripciones")).forEach { q -> Chip(q) { ask(q) } }
             }
+            voice.error?.let { Text(it, fontSize = 13.sp, color = p.loss, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
                 GlassCircle(Icons.Filled.Home, "Inicio", size = 54.dp, iconSize = 24.dp, onClick = onHome)
                 Spacer(Modifier.width(10.dp))
                 Row(Modifier.weight(1f).glass(RoundedCornerShape(27.dp)).heightIn(min = 54.dp).padding(start = 20.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
-                        if (input.isEmpty()) Text("Escribe a Pepe…", fontSize = 17.sp, color = p.muted)
-                        BasicTextField(input, { input = it.take(1000) }, maxLines = 4, textStyle = TextStyle(fontSize = 17.sp, letterSpacing = (-0.2).sp, color = p.ink), cursorBrush = SolidColor(Sky.Blue), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Mensaje para Pepe" })
+                        if (input.isEmpty()) Text(if (voice.listening) "Te escucho…" else "Pregunta a la vaca…", fontSize = 17.sp, color = p.muted)
+                        BasicTextField(input, { input = it.take(1000) }, maxLines = 4, textStyle = TextStyle(fontSize = 17.sp, letterSpacing = (-0.2).sp, color = p.ink), cursorBrush = SolidColor(Sky.Blue), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Mensaje para la vaca" })
                     }
+                    // Hablar en vez de escribir: lo que dices va saliendo en el mensaje.
+                    Box(
+                        Modifier.size(40.dp).graphicsLayer { val s = 1f + voice.level * 0.15f; scaleX = s; scaleY = s }.clip(CircleShape)
+                            .background(if (voice.listening) p.loss else Color.Transparent).pressable(0.92f, onClick = talk),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(if (voice.listening) Icons.Filled.Stop else Icons.Filled.Mic, if (voice.listening) "Terminar de hablar" else "Hablar", Modifier.size(24.dp), tint = if (voice.listening) Color.White else p.ink) }
+                    Spacer(Modifier.width(4.dp))
                     val stop = session.typing && hasKey; val on = stop || (input.isNotBlank() && !session.typing)
                     Box(
-                        Modifier.size(40.dp).clip(CircleShape).background(if (on) p.brand else p.chip).pressable(0.92f, enabled = on) { if (stop) session.stop() else { ask(input); input = "" } },
+                        Modifier.size(40.dp).clip(CircleShape).background(if (on) p.brand else p.chip).pressable(0.92f, enabled = on) { if (stop) session.stop() else { voice.cancel(); ask(input); input = "" } },
                         contentAlignment = Alignment.Center,
                     ) { Icon(if (stop) Icons.Filled.Stop else Icons.Filled.ArrowUpward, if (stop) "Parar" else "Enviar", Modifier.size(20.dp), tint = if (on) p.onBrand else p.muted) }
                 }
@@ -119,7 +151,7 @@ fun AssistantScreen(
         // Los mensajes se desvanecen al pasar por detrás de la cabecera.
         Box(Modifier.fillMaxWidth().height(statusTop + 148.dp).background(Brush.verticalGradient(0f to p.bg, 0.88f to p.bg, 1f to p.bg.copy(alpha = 0f))))
         Column(Modifier.fillMaxWidth().padding(top = statusTop + 68.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Pepe", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.ink, modifier = Modifier.glass(CircleShape).padding(horizontal = 16.dp, vertical = 5.dp))
+            Text("Tu vaca", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.ink, modifier = Modifier.glass(CircleShape).padding(horizontal = 16.dp, vertical = 5.dp))
             Text(if (hasKey) "Contesta con IA y tus datos" else "Contesta con tus datos, sin salir del móvil", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = p.muted, modifier = Modifier.padding(top = 6.dp))
         }
     }

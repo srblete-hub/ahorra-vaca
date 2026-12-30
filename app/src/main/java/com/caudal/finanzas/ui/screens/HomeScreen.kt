@@ -1,6 +1,5 @@
 package com.caudal.finanzas.ui.screens
 
-import com.caudal.finanzas.ui.pressable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,17 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,21 +50,10 @@ import com.caudal.finanzas.data.Account
 import com.caudal.finanzas.data.Category
 import com.caudal.finanzas.data.Expense
 import com.caudal.finanzas.data.Settings
-import com.caudal.finanzas.domain.Achievements
-import com.caudal.finanzas.domain.isSaving
-import com.caudal.finanzas.domain.isAsset
-import com.caudal.finanzas.domain.isDebt
-import com.caudal.finanzas.domain.signedBalance
-import com.caudal.finanzas.ui.BankPlanCard
 import com.caudal.finanzas.ui.color
-import com.caudal.finanzas.ui.icon
 import com.caudal.finanzas.domain.spendTag
 import com.caudal.finanzas.ui.Overlay
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import com.caudal.finanzas.ui.AccountLogo
 import com.caudal.finanzas.ui.AmountTrailing
@@ -79,31 +61,21 @@ import com.caudal.finanzas.ui.AnimatedAmount
 import com.caudal.finanzas.ui.BrandCard
 import com.caudal.finanzas.ui.CardList
 import com.caudal.finanzas.ui.Editing
-import com.caudal.finanzas.ui.EmptyState
 import com.caudal.finanzas.ui.IconTile
 import com.caudal.finanzas.ui.Initials
-import com.caudal.finanzas.ui.LineChart
 import com.caudal.finanzas.ui.ListRow
 import com.caudal.finanzas.ui.LocalMoney
 import com.caudal.finanzas.ui.MCard
-import com.caudal.finanzas.ui.MintCard
 import com.caudal.finanzas.ui.Overline
 import com.caudal.finanzas.ui.P
-import com.caudal.finanzas.ui.ProgressLine
 import com.caudal.finanzas.ui.RoundIconButton
 import com.caudal.finanzas.ui.ScreenArgs
-import com.caudal.finanzas.ui.SectionTitle
 import com.caudal.finanzas.ui.SeriesColors
-import com.caudal.finanzas.ui.Slice
-import com.caudal.finanzas.ui.StackedBar
 import com.caudal.finanzas.ui.Tab
-import com.caudal.finanzas.ui.categoryColor
 import com.caudal.finanzas.ui.categoryIcon
 import com.caudal.finanzas.ui.gainColor
-import com.caudal.finanzas.ui.pct
 import com.caudal.finanzas.ui.signedPct
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -190,8 +162,6 @@ fun HomeScreen(
     request: String? = null,
     onRequestDone: () -> Unit = {},
     onHide: () -> Unit = {},
-    /** Abre a Pepe con una pregunta (vacía = lo que él quiera contar). */
-    onPepe: (String) -> Unit = {},
     quickActions: List<com.caudal.finanzas.ui.penny.QuickAction> = emptyList(),
 ) {
     val categories by vm.categories.collectAsStateWithLifecycle()
@@ -209,10 +179,7 @@ fun HomeScreen(
     val money = LocalMoney.current
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var filterMenu by remember { mutableStateOf(false) }
-    var pulseInfo by remember { mutableStateOf<String?>(null) }
-    var buyCheck by remember { mutableStateOf<com.caudal.finanzas.domain.BuyCheck?>(null) }
     var subsOpen by remember { mutableStateOf(false) }
-    var searchFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { vm.refreshIfStale(); vm.startReviewIfNeeded() }
     // La vaca cuenta los días que han pasado (sin entrar o pasándote) y pierde o gana salud.
@@ -220,6 +187,15 @@ fun HomeScreen(
         val pl = planning ?: return@LaunchedEffect
         val allowance = pl.budget?.base?.takeIf { it > 0 }?.let { it / YearMonth.now().lengthOfMonth() } ?: pl.safe.perDay
         vm.tickPet(pl.data, allowance)
+    }
+    // Un reto terminado se cobra al abrir Inicio (se empieza y se ve en el prado).
+    LaunchedEffect(planning, settings.challengeRaw) {
+        val pl = planning ?: return@LaunchedEffect
+        val (id, day) = settings.challengeRaw.split('|').takeIf { it.size == 2 } ?: return@LaunchedEffect
+        val c = com.caudal.finanzas.domain.Challenges.byId(id) ?: return@LaunchedEffect
+        val start = day.toLongOrNull()?.let(LocalDate::ofEpochDay) ?: return@LaunchedEffect
+        val perDay = com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer)?.perDayBefore ?: 0.0
+        if (com.caudal.finanzas.domain.Challenges.status(pl.data, c, start, perDay).done) vm.completeChallenge(c)
     }
     LaunchedEffect(request, planning != null) {
         if (planning == null) return@LaunchedEffect
@@ -296,37 +272,11 @@ fun HomeScreen(
         if (!hasMoney) {
             item { SetupCard(args.onEdit, onStartSetup) }
         } else {
-            // ---------- Patrimonio total ----------
-            item {
-                val bankAccounts = accounts.filter { !it.isSaving() && !it.isDebt() && !it.isAsset() }
-                val change = changeThisMonth(snapshots, wealth.total)
-                MCard {
-                    Text("Tu semana en el banco", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, color = P.ink)
-                    // Dinero de otros que está en tu banco: se ve, pero no cuenta para gastar.
-                    p?.data?.othersHeld?.takeIf { it >= 0.01 }?.let { held ->
-                        val what = com.caudal.finanzas.domain.OthersMoney.what(allIncomes).firstOrNull()
-                        Text("${money.format(held)} son de otros" + (what?.let { " · $it" } ?: "") + " (no cuentan para gastar)", fontSize = 14.sp, color = P.muted)
-                    }
-                    // Barras de lo gastado cada día azules: toca una para ver ese día.
-                    p?.let { pl -> Spacer(Modifier.height(24.dp)); DailySpendBars(pl.data) }
-                    Spacer(Modifier.height(24.dp))
-                    StackedBar(bankAccounts.mapIndexed { i, a -> Slice(a.name, a.balance, SeriesColors[i % SeriesColors.size]) }, height = 12.dp)
-                    Spacer(Modifier.height(16.dp))
-                    // Lo ahorrado e invertido se suma aparte: no es dinero del día a día.
-                    AddOnRow("+ Ahorrado", wealth.savings, SavingsColor) { onOpenTab(Tab.WEALTH) }
-                    AddOnRow("+ Invertido", wealth.invested, InvestedColor) { onOpenTab(Tab.INVEST) }
-                    if (wealth.debts > 0) AddOnRow("− Deudas", -wealth.debts, P.loss) { onOpenTab(Tab.WEALTH) }
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = P.line)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Patrimonio total", Modifier.weight(1f), fontSize = 16.sp, color = P.muted)
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(money.format(wealth.total), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink)
-                            if (change != null && kotlin.math.abs(change) >= 0.01) Text(
-                                (if (change >= 0) "↑ " else "↓ ") + money.signed(change) + " este mes",
-                                fontSize = 14.sp, color = gainColor(change),
-                            )
-                        }
-                    }
+            // Dinero de otros que está en tu banco: se ve, pero no cuenta para gastar.
+            p?.data?.othersHeld?.takeIf { it >= 0.01 }?.let { held ->
+                item(key = "de-otros") {
+                    val what = com.caudal.finanzas.domain.OthersMoney.what(allIncomes).firstOrNull()
+                    MCard(padding = 16.dp) { Text("${money.format(held)} son de otros" + (what?.let { " · $it" } ?: "") + " (no cuentan para gastar)", fontSize = 14.sp, color = P.muted) }
                 }
             }
 
@@ -353,34 +303,13 @@ fun HomeScreen(
                 item(key = "subs-check") { SubscriptionsCard(subs, p.data.today, pendingSubs) { subsOpen = true } }
             }
 
-            // ---------- Revolut: ¿en qué te gastaste lo que pasaste? ----------
-            if (p != null) com.caudal.finanzas.domain.RevolutAsk.pending(p.data).firstOrNull()?.let { e ->
-                item(key = "revolut-${e.id}") {
-                    RevolutAskCard(
-                        e, onPick = { tag -> vm.assignRevolut(e, tag) },
-                        onTransfer = { args.onEdit(Editing.ConvertTransfer(e)) },
-                    )
-                }
+            // ---------- Recibos que pasan en los próximos días ----------
+            if (p != null) com.caudal.finanzas.domain.UpcomingBills.of(p.data).takeIf { it.isNotEmpty() }?.let { up ->
+                val bank = p.data.accounts.filter { it.type == com.caudal.finanzas.data.AccountType.BANK }.sumOf { it.balance }
+                item(key = "upcoming-bills") { UpcomingBillsCard(up, bank, p.data.today) }
             }
 
-            // ---------- Pepe ----------
-            if (p != null) item {
-                val pepeTip = remember(p, settings.bankBuffer) {
-                    com.caudal.finanzas.domain.PepeBot.tips(
-                        com.caudal.finanzas.domain.PepeBot.Ctx(p.data, com.caudal.finanzas.domain.CashPlanner.of(p.data, settings.bankBuffer), p.goals.firstOrNull(), settings.userName, money::format),
-                    ).firstOrNull()
-                }
-                PepeCard(pepeTip, onAsk = onPepe)
-            }
-
-            // ---------- Edad financiera, debajo de Pepe ----------
-            item { FinancialAgeMini(p?.age) { args.onOpen(Overlay.AGE) } }
-
-            // ---------- Panel: gasto de la semana y ritmo del mes ----------
             if (p != null) {
-                val pulse = com.caudal.finanzas.domain.PulseCalculator.of(p.data, p.budget, p.bankPlan, money::format)
-                val typical = com.caudal.finanzas.domain.TypicalSpend.of(p.data)
-                item { PulseHeader(pulse, typical) { if (it == "rhythm") onOpenTab(Tab.BUDGET) else pulseInfo = it } }
                 // Avisos de límite (los mismos que llegan como notificación).
                 val len = YearMonth.now().lengthOfMonth()
                 val alerts = p.budget?.let { b ->
@@ -405,57 +334,6 @@ fun HomeScreen(
                 item(key = "tag-limits") { TagLimitsCard(b.items, onEdit = { args.onEdit(Editing.TagLimitForm(it)) }) }
             }
 
-            // ---------- ¿Cuánto llevo gastado en…? ----------
-            item(key = "spend-search") { SpendSearchCard { searchFor = it } }
-
-            // ---------- Recibos que pasan en los próximos días ----------
-            if (p != null) com.caudal.finanzas.domain.UpcomingBills.of(p.data).takeIf { it.isNotEmpty() }?.let { up ->
-                val bank = p.data.accounts.filter { it.type == com.caudal.finanzas.data.AccountType.BANK }.sumOf { it.balance }
-                item(key = "upcoming-bills") { UpcomingBillsCard(up, bank, p.data.today) }
-            }
-
-            // Pepe te recomienda pasar lo que sobra por encima del colchón a tu ahorro.
-            if (p != null) com.caudal.finanzas.domain.CashPlanner.of(p.data, settings.bankBuffer)?.let { c ->
-                val tip = com.caudal.finanzas.domain.PepeSuggest.of(p.data, c, p.goals.firstOrNull(), money::format)
-                if (tip != null && settings.weeklyTip && settings.pepeTipHiddenWeek != com.caudal.finanzas.domain.PepeSuggest.weekKey(LocalDate.now())) item(key = "pepe-tip") {
-                    PepeTipCard(tip, onMove = { vm.moveMoney(tip.fromId, tip.toId, tip.amount, "Pepe: al ahorro") }, onLater = { vm.hidePepeTip() })
-                }
-            }
-            // Lectura semanal: en qué se te fue el dinero sin darte cuenta.
-            if (p != null) com.caudal.finanzas.domain.WeeklyReader.of(p.data, money::format)?.let { r ->
-                item(key = "weekly-read") { WeeklyReadCard(r, onLimit = { args.onEdit(Editing.TagLimitForm(it)) }, onDetails = { args.onEdit(Editing.TagDetail(it)) }) }
-            }
-            // Hucha de redondeo: los céntimos de la semana pasada, al ahorro.
-            if (p != null) {
-                val week = com.caudal.finanzas.domain.RoundUp.lastWeek(p.data.today).toEpochDay()
-                val round = com.caudal.finanzas.domain.RoundUp.of(p.data)
-                val bankId = p.data.accounts.firstOrNull { it.type == com.caudal.finanzas.data.AccountType.BANK }?.id
-                val saveId = p.data.accounts.filter { it.isSaving() }.maxByOrNull { it.balance }?.id
-                if (round >= 0.5 && settings.roundUpWeek != week && bankId != null && saveId != null) item(key = "round-up") {
-                    RoundUpCard(
-                        round, transfers.filter { it.note == "Hucha de redondeo" }.sumOf { it.amount },
-                        onMove = { vm.moveRoundUp(bankId, saveId, round, week) }, onSkip = { vm.skipRoundUp(week) },
-                    )
-                }
-            }
-            // Retos de la vaca.
-            if (p != null) {
-                val perDay = com.caudal.finanzas.domain.CashPlanner.of(p.data, settings.bankBuffer)?.perDayBefore ?: 0.0
-                val active = settings.challengeRaw.split('|').takeIf { it.size == 2 }?.let { (id, day) ->
-                    com.caudal.finanzas.domain.Challenges.byId(id)?.let { c ->
-                        day.toLongOrNull()?.let { com.caudal.finanzas.domain.Challenges.status(p.data, c, LocalDate.ofEpochDay(it), perDay) }
-                    }
-                }
-                val litres = settings.challengesDone.split(';').mapNotNull { com.caudal.finanzas.domain.Challenges.byId(it.substringBefore('|'))?.litres }.sum()
-                item(key = "challenges") {
-                    if (active?.done == true) LaunchedEffect(settings.challengeRaw) { vm.completeChallenge(active.challenge) }
-                    ChallengeCard(
-                        active?.takeIf { !it.done }, com.caudal.finanzas.domain.Challenges.suggest(p.data), litres,
-                        onStart = { vm.startChallenge(it.id) }, onDrop = { vm.dropChallenge() },
-                    )
-                }
-            }
-
             // ---------- Ingresos variables: ¿ya sabes cuánto te pagan este mes? ----------
             if (p != null && LocalDate.now().dayOfMonth >= 3) {
                 val m = java.time.YearMonth.now()
@@ -467,22 +345,6 @@ fun HomeScreen(
                 }
             }
 
-            // ---------- Algo distinto a lo normal ----------
-            if (p != null) {
-                val anomalies = com.caudal.finanzas.domain.Anomalies.find(p.data, money::format)
-                if (anomalies.isNotEmpty()) item { AnomaliesCard(anomalies) { a -> a.expense?.let { args.onEdit(Editing.ExpenseForm(it)) } } }
-            }
-
-            // ---------- Atajos: ¿me lo compro? y análisis ----------
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ShortcutCard("¿Me lo compro?", "Mira cómo te afecta", Icons.Filled.ShoppingCart, SeriesColors[4], Modifier.weight(1f)) { args.onOpen(Overlay.PURCHASE) }
-                    ShortcutCard("Análisis", "Salud, fugas, hábitos…", Icons.Filled.Insights, SeriesColors[1], Modifier.weight(1f)) { args.onOpen(Overlay.INSIGHTS) }
-                }
-            }
-
-            // ---------- Tu futuro ----------
-            if (p != null) item { FutureMiniCard(p.forecast.points.take(31), onOpenFuture) }
         }
 
         if (!settings.cardPayments) {
@@ -536,15 +398,6 @@ fun HomeScreen(
     )
     }
     // Las hojas van fuera de la lista: si la tarjeta queda al borde de la pantalla, la lista no compondría la hoja.
-    pulseInfo?.let { key -> p?.let { pl -> PulseInfoSheet(key, com.caudal.finanzas.domain.PulseCalculator.of(pl.data, pl.budget, pl.bankPlan, money::format)) { pulseInfo = null } } }
-    // La hoja de "¿Lo compro?" fuera de la lista: así se abre aunque la tarjeta quede abajo.
-    buyCheck?.let { c -> BuyCheckSheet(c) { buyCheck = null } }
-    searchFor?.let { q ->
-        p?.data?.let { d ->
-            val r = remember(q, d) { com.caudal.finanzas.domain.SpendSearch.of(d, com.caudal.finanzas.domain.SpendSearch.topicFor(q)) }
-            SpendSearchSheet(r, onOpen = { searchFor = null; args.onEdit(Editing.ExpenseForm(it)) }, onDismiss = { searchFor = null })
-        }
-    }
     if (subsOpen) p?.data?.let { d ->
         val subs = com.caudal.finanzas.domain.BillReminders.upcoming(d, d.bills.filter(com.caudal.finanzas.domain.BillReminders::isSubscription))
         val known = d.bills.map { com.caudal.finanzas.domain.Classifier.normalize(it.name) }
@@ -692,28 +545,6 @@ private fun PlanCard(plan: com.caudal.finanzas.domain.ActionPlan, onClick: () ->
     }
 }
 
-/** "+ Ahorrado 9.140 €": lo que se suma al dinero del banco. */
-@Composable
-private fun AddOnRow(label: String, value: Double, color: Color, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(CircleShape).clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(8.dp))
-        Text(label, Modifier.weight(1f), fontSize = 16.sp, color = P.ink)
-        Text(LocalMoney.current.format(kotlin.math.abs(value)), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.ink)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp), tint = P.muted)
-    }
-}
-
-@Composable
-fun ShortcutCard(title: String, sub: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    MCard(modifier, onClick = onClick, padding = 16.dp) {
-        IconTile(icon, color, 40.dp)
-        Spacer(Modifier.height(8.dp))
-        Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = P.ink, maxLines = 1)
-        Text(sub, fontSize = 14.sp, color = P.muted, maxLines = 1)
-    }
-}
-
 data class Holding(val symbol: String, val name: String, val qty: Double, val avg: Double, val price: Double) {
     val value get() = qty * price
     val pnlPct get() = if (avg > 0) (price - avg) / avg * 100 else null
@@ -759,29 +590,6 @@ private fun BreakdownRow(label: String, value: String, color: Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = P.muted)
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = color)
-    }
-}
-
-@Composable
-fun FutureMiniCard(points: List<Pair<LocalDate, Double>>, onOpen: () -> Unit) {
-    if (points.isEmpty()) return
-    val money = LocalMoney.current
-    val end = points.last()
-    val negative = points.firstOrNull { it.second < 0 }
-    MCard(onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Tu futuro", style = MaterialTheme.typography.titleMedium, color = P.ink)
-                Text(
-                    if (negative != null) "Ojo: ${prettyDate(negative.first).lowercase()} te quedarías en ${money.format(negative.second)}"
-                    else "En 30 días tendrás ≈ ${money.format(end.second)} disponibles",
-                    style = MaterialTheme.typography.bodySmall, color = if (negative != null) P.loss else P.muted,
-                )
-            }
-            Icon(Icons.AutoMirrored.Filled.ShowChart, null, tint = P.muted)
-        }
-        Spacer(Modifier.height(8.dp))
-        LineChart(points.map { it.second }, if (negative != null) P.loss else P.gain, Modifier.fillMaxWidth().height(72.dp))
     }
 }
 

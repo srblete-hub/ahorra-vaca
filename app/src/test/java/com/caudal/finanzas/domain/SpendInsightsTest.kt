@@ -133,7 +133,7 @@ class SpendInsightsTest {
         assertTrue(Insights.timeTravel(d, 3).then.spent > 0)
     }
 
-    @Test fun goalAndFinancialAge() {
+    @Test fun goalMath() {
         // 10.000 € en 5 años sin intereses: 166,67 € al mes.
         assertEquals(166.67, Goals.requiredMonthly(0.0, 10000.0, 0.0, 60), 0.01)
         // Con 2.000 € ya y un 5 %, hace falta menos.
@@ -143,10 +143,6 @@ class SpendInsightsTest {
         val g = Goals.status(Goal("Colchón", 10000.0, d.today, d.today.plusYears(5)), d, null, fmt)
         assertTrue(g.tips.isNotEmpty())
         assertEquals(4000.0, g.current, 0.001)
-        val age = FinancialAging.evaluate(30, d, g)
-        assertTrue(age.factors.size >= 6)
-        assertTrue(age.pace in -1.0..3.0)
-        assertEquals(30.0 + age.factors.sumOf { it.years }, age.age, 0.001)
     }
 
     @Test fun budgetWheelAndSavingsAdvice() {
@@ -196,22 +192,6 @@ class SpendInsightsTest {
         assertEquals(4000.0, plan[0].current, 0.001)
         assertEquals(0.0, plan[1].current, 0.001)
         assertTrue(GoalList.swapImpact(goals, d, null, fmt)!!.contains("Viaje"))
-        val options = PurchaseSimulator.compare(180.0, 120.0, d, null, plan, fmt)
-        assertEquals(3, options.size)
-        assertTrue((options[0].goalDelayDays ?: 0) > (options[2].goalDelayDays ?: 0))
     }
 
-    @Test fun assistantAnswers() {
-        val d = data(LocalDate.of(2026, 11, 20))
-        val safe = SafeToSpend(available = 1500.0, pendingBills = 0.0, savingsReserve = 200.0, nextPayday = LocalDate.of(2026, 12, 1), daysToPayday = 11)
-        val yes = Assistant.answer("¿Puedo gastarme 250 € este fin de semana?", d, safe, emptyList(), fmt)
-        assertTrue(yes.text, yes.text.startsWith("Sí"))
-        assertTrue(yes.sources.isNotEmpty())
-        val no = Assistant.answer("¿me puedo permitir 9000 €?", d, safe, emptyList(), fmt)
-        assertTrue(no.text, no.text.startsWith("No"))
-        val save = Assistant.answer("¿Qué tres cambios me permitirían ahorrar 100 € más?", d, safe, emptyList(), fmt)
-        assertTrue(save.text, save.text.contains("1."))
-        val rec = Assistant.answer("He pagado 18 € en una cena y 12 € en gasolina", d, safe, emptyList(), fmt)
-        assertEquals(2, rec.expenses.size)
-    }
 }

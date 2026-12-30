@@ -1,12 +1,9 @@
 package com.caudal.finanzas.domain
 
 import com.caudal.finanzas.data.Expense
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
-import java.time.temporal.TemporalAdjusters
-import kotlin.math.ceil
 
 // ---------- Modo viaje ----------
 
@@ -130,21 +127,6 @@ object Challenges {
     }
 }
 
-// ---------- Hucha de redondeo ----------
-
-object RoundUp {
-    /** Lunes de la semana pasada: la hucha se calcula con semanas cerradas, así el importe no cambia. */
-    fun lastWeek(today: LocalDate): LocalDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1)
-
-    /** Lo que suma redondear al euro cada gasto del día a día de esa semana (3,40 € → 0,60 €). */
-    fun of(d: FinanceData, monday: LocalDate = lastWeek(d.today)): Double {
-        val range = monday.toEpochDay()..monday.plusDays(6).toEpochDay()
-        val cents = d.spending.filter { it.epochDay in range && !Budgeting.isFixed(it, d.bills) }
-            .sumOf { e -> val c = Math.round(e.amount * 100); (ceil(c / 100.0) * 100).toLong() - c }
-        return cents / 100.0
-    }
-}
-
 // ---------- Comparar meses ----------
 
 data class MonthCompare(val month: YearMonth, val days: Int?, val now: Double, val before: Double, val rows: List<Triple<SpendTag, Double, Double>>)
@@ -167,22 +149,6 @@ object MonthComparer {
             .sortedByDescending { kotlin.math.abs(it.second - it.third) }
         return MonthCompare(month, days, a.sumOf { it.amount }, b.sumOf { it.amount }, rows)
     }
-}
-
-// ---------- Revolut ----------
-
-/**
- * Lo que pasas a Revolut suele ser para pagar otra cosa con su tarjeta. Si en tus movimientos hay un pago
- * a Revolut sin repartir (la nota solo dice "Revolut"), la app te pregunta en qué se gastó.
- */
-object RevolutAsk {
-    fun pending(d: FinanceData): List<Expense> = d.spending
-        .filter { e ->
-            val n = Classifier.normalize(e.note)
-            "revolut" in n && "·" !in e.note && e.epochDay >= d.today.minusDays(30).toEpochDay() &&
-                (e.tag.isBlank() || e.tag == SpendTag.OTHER.name)
-        }
-        .sortedByDescending { it.epochDay }
 }
 
 // ---------- Eventos: varios pagos juntos ("Cine jueves") ----------

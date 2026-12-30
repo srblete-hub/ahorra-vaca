@@ -15,7 +15,7 @@ enum class ActionArea(val label: String) {
 }
 
 /** Adónde lleva el botón de cada acción. */
-enum class ActionTarget { WEALTH, SUBSCRIPTIONS, LIMITS, INSIGHTS, NONE }
+enum class ActionTarget { WEALTH, SUBSCRIPTIONS, LIMITS, NONE }
 
 /** Algo concreto que puedes hacer, con lo que te ahorraría (o ganarías) al año como mucho. */
 data class MoneyAction(val area: ActionArea, val title: String, val detail: String, val yearly: Double, val target: ActionTarget) {
@@ -98,13 +98,13 @@ object ActionPlanner {
         if (fees.isNotEmpty()) actions += MoneyAction(
             ActionArea.FEES, "Pagas comisiones al banco",
             "Unos ${fmt(fees.sumOf { it.yearly })} al año en comisiones. Muchas cuentas no cobran mantenimiento: pregunta en tu banco o mira otra.",
-            fees.sumOf { it.yearly }, ActionTarget.INSIGHTS,
+            fees.sumOf { it.yearly }, ActionTarget.LIMITS,
         )
         leaks.filter { it.kind == LeakKind.PRICE_UP }.take(2).forEach { l ->
             actions += MoneyAction(ActionArea.SUBSCRIPTIONS, "${l.name} ha subido de precio", l.detail, l.yearly, ActionTarget.SUBSCRIPTIONS)
         }
         leaks.filter { it.kind == LeakKind.REPEATED }.take(2).forEach { l ->
-            actions += MoneyAction(ActionArea.SPENDING, l.name, l.detail + ". Si lo reduces a la mitad, te ahorras lo que pone.", l.yearly / 2, ActionTarget.INSIGHTS)
+            actions += MoneyAction(ActionArea.SPENDING, l.name, l.detail + ". Si lo reduces a la mitad, te ahorras lo que pone.", l.yearly / 2, ActionTarget.LIMITS)
         }
         // Comida a domicilio.
         val month = d.spending.filter { it.epochDay >= d.today.minusDays(30).toEpochDay() }

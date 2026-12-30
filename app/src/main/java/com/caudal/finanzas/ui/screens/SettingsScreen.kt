@@ -22,12 +22,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalance
@@ -128,8 +126,6 @@ fun SettingsScreen(appVm: AppViewModel, vm: FinanceViewModel, activity: Fragment
     var ruleNew by remember { mutableStateOf(false) }
     if (rulesOpen) RulesSheet(com.caudal.finanzas.domain.SpendRules.parse(settings.rulesRaw), onAdd = { rulesOpen = false; ruleNew = true }, onRemove = { vm.removeRule(it) }, onDismiss = { rulesOpen = false })
     if (ruleNew) RuleSheet("", null, onSave = { vm.addRule(it); ruleNew = false }, onDismiss = { ruleNew = false })
-    val socialVm: com.caudal.finanzas.social.SocialViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    val social by socialVm.state.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -263,7 +259,7 @@ fun SettingsScreen(appVm: AppViewModel, vm: FinanceViewModel, activity: Fragment
         }
 
         // ---------- Pepe ----------
-        item { SectionTitle("Pepe") }
+        item { SectionTitle("La vaca con IA") }
         item { PepeSettings(vm) }
 
         // ---------- Herramientas ----------
@@ -378,28 +374,12 @@ fun SettingsScreen(appVm: AppViewModel, vm: FinanceViewModel, activity: Fragment
             }
         }
 
-        item { SectionTitle("Amigos y privacidad") }
+        item { SectionTitle("Privacidad") }
         item {
             SettingsGroup {
                 ListRow(
-                    "Compartir logros de cantidades",
-                    subtitle = "\"1.000 € ahorrados\", \"Patrimonio de 50.000 €\", \"Colchón\"… Dan pistas de lo que tienes, así que por defecto no se comparten",
-                    leading = { IconTile(Icons.Filled.Shield, SeriesColors[1]) },
-                    trailing = { AppSwitch(settings.shareMoneyAchievements) { Prefs.get(context).setShareMoneyAchievements(it) } },
-                )
-                if (social.signedIn) {
-                    Divider()
-                    ListRow(
-                        "Cuenta de Ahorra, vaca", subtitle = social.email ?: "",
-                        leading = { IconTile(Icons.Filled.Person, SeriesColors[3]) },
-                        trailing = { TextButton(onClick = socialVm::signOut) { Text("Salir", color = P.loss) } },
-                    )
-                }
-                Divider()
-                ListRow(
-                    "Lo que ven tus amigos",
-                    subtitle = "Tu @, nombre, foto, nivel y los logros que compartes. Nunca tus cuentas, movimientos ni importes. " +
-                        "Lo demás no sale del móvil: a internet solo se piden precios de cripto (CoinGecko) y acciones (Yahoo Finance). Capturas de pantalla bloqueadas.",
+                    "Tus datos",
+                    subtitle = "Se guardan solo en este móvil. A internet se piden precios de cripto (CoinGecko) y acciones (Yahoo Finance) y, si conectas la IA, lo que le preguntas a la vaca va a la API de Claude con los datos que necesita. Si le hablas, el dictado de tu móvil (normalmente el de Google) pasa la voz a texto; la app no guarda el audio. Capturas de pantalla bloqueadas.",
                     leading = { IconTile(Icons.Filled.Shield, SeriesColors[0]) },
                 )
             }

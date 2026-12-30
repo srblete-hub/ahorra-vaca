@@ -53,8 +53,6 @@ class OriginToolsTest {
     }
 
     @Test fun lessonsGiveMilk() {
-        assertTrue(Lessons.ALL.size >= 8)
-        assertTrue(Lessons.ALL.all { it.correct in it.options.indices })
         assertEquals(2, Lessons.litres(setOf("colchon", "inflacion", "no-existe")))
         assertEquals(36, Milk.wallet(10, 10, 0, 0, lessonLitres = 6).earned) // 10 + 20 + 0 + 6
     }
@@ -69,16 +67,6 @@ class OriginToolsTest {
         assertEquals(61000.0, w.total, 0.01)
         HiddenAccounts.ids = setOf(2L)
         assertEquals(-89000.0, Wealth.of(listOf(Account(1, "Banco", AccountType.BANK, 1000.0), Account(2, "Piso", AccountType.PROPERTY, 150000.0), Account(3, "Hipoteca", AccountType.DEBT, 90000.0)), emptyList(), emptyList()).total, 0.01)
-    }
-
-    @Test fun lifeEventsWithADuration() {
-        val e = LifeEvent(LifeEventKind.CUSTOM_OUT, 2, 300.0, years = 3)
-        assertEquals(listOf(false, false, true, true, true, false), (0..5).map { e.activeIn(it) })
-        val base = ForecastInput(0.0, 0.0, 1000.0, 500.0, listOf(e))
-        assertEquals(500.0 * 12, Forecaster.yearFlow(base, 1), 0.01)
-        assertEquals(200.0 * 12, Forecaster.yearFlow(base, 3), 0.01)
-        assertEquals(listOf(e), LifeEvent.parseAll(LifeEvent.encodeAll(listOf(e))))
-        assertEquals(LifeEvent(LifeEventKind.HOME, 1, 5.0), LifeEvent.parseAll("HOME|1|5.0").single()) // formato antiguo
     }
 
     @Test fun reviewQueueOnlyAfterStarting() {

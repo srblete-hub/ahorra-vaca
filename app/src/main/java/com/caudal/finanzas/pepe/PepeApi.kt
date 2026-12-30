@@ -27,7 +27,7 @@ class PepeApi(private val key: () -> String?) : PepeTransport {
         .header("x-api-key", key).header("anthropic-version", "2026-10-21")
 
     override suspend fun send(body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
-        val k = key() ?: throw PepeError("No encuentro tu clave. Vuelve a pegarla en Ajustes → Pepe.")
+        val k = key() ?: throw PepeError("No encuentro tu clave. Vuelve a pegarla en Ajustes → La vaca con IA.")
         val req = request("messages", k).header("anthropic-beta", "server-side-fallback-2026-07-01")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         var tries = 0
@@ -50,14 +50,14 @@ class PepeApi(private val key: () -> String?) : PepeTransport {
 
     private fun call(req: Request): Pair<Int, String> = try {
         http.newCall(req).execute().use { it.code to it.body?.string().orEmpty() }
-    } catch (e: IOException) { throw PepeError("No hay conexión con Pepe. Mira tu internet y prueba otra vez.") }
+    } catch (e: IOException) { throw PepeError("No hay conexión con la IA. Mira tu internet y prueba otra vez.") }
 
     companion object {
         fun explain(code: Int, body: String): String {
             val msg = runCatching { JSONObject(body).getJSONObject("error").getString("message") }.getOrDefault("")
             return when {
                 "credit balance" in msg || code == 402 -> "Tu cuenta de la API no tiene saldo. Añádelo en platform.claude.com."
-                code == 401 -> "La clave no vale o la has borrado. Cámbiala en Ajustes → Pepe."
+                code == 401 -> "La clave no vale o la has borrado. Cámbiala en Ajustes → La vaca con IA."
                 code == 403 -> "Esa clave no tiene permiso para usar este modelo."
                 code == 429 -> "Demasiadas preguntas seguidas. Espera un minuto."
                 code >= 500 -> "El servicio está saturado. Prueba en un rato."

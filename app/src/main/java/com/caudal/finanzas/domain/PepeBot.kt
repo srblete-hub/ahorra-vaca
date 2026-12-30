@@ -7,7 +7,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Pepe, el pastor, contesta dentro de la app. SIN IA: entiende la pregunta por palabras clave y responde
+ * La vaca contesta dentro de la app. SIN IA: entiende la pregunta por palabras clave y responde
  * con cálculos sobre tus datos (los mismos que usa el resto de la app). Nunca recomienda comprar ni vender inversiones.
  */
 object PepeBot {
@@ -35,13 +35,13 @@ object PepeBot {
             "¿Miramos cuánto te queda hoy, tus recibos o tu objetivo?",
             "Puedes preguntarme cuánto llevas en algo (\"¿cuánto gasto en comida?\") o si te puedes permitir un capricho (\"¿puedo gastarme 40 €?\").",
         ).random(rnd)
-        return "$hi Soy Pepe. $ask"
+        return "$hi Soy tu vaca. $ask"
     }
 
     // Refranes de pastor para cerrar algunas respuestas (no siempre).
     private val SAYINGS = listOf(
         "De grano en grano llena la gallina el buche.", "Quien guarda, halla.", "Poco a poco se va lejos.",
-        "Oveja que bala, bocado que pierde.", "A buen pastor, buen rebaño.", "Más vale prevenir que curar.",
+        "Vaca que rumia, no malgasta.", "A buen pasto, buena leche.", "Más vale prevenir que curar.",
         "No por mucho madrugar amanece más temprano.", "Cuentas claras, vaca contenta.",
     )
     private val OPENERS = mapOf(
@@ -64,7 +64,7 @@ object PepeBot {
     }
 
     private val UNKNOWN = listOf(
-        "Esa no me la sé, que soy pastor y no adivino.", "Uy, eso se me escapa del rebaño.", "Eso no lo llevo apuntado en la libreta.",
+        "Esa no me la sé, que soy vaca y no adivina.", "Uy, eso se me escapa del prado.", "Eso no lo llevo apuntado en la libreta.",
     )
 
     fun answer(question: String, c: Ctx): String {
@@ -74,9 +74,9 @@ object PepeBot {
         return when {
             q.isBlank() -> greeting(c.userName, c.rnd)
             has("hola", "buenas", "buenos dias", "que tal", "hey") && q.trim().split(' ').size <= 4 -> greeting(c.userName, c.rnd)
-            has("gracias") -> listOf("A mandar. Aquí estoy, con el cayado y la libreta.", "¡De nada! Para eso está el pastor.", "No hay de qué. Cuida el rebaño.").random(c.rnd)
+            has("gracias") -> listOf("A mandar. Aquí estoy, rumiando tus cuentas.", "¡De nada! Para eso está tu vaca.", "No hay de qué. Cuida el prado.").random(c.rnd)
             has("quien eres", "que eres", "eres una ia", "eres un robot", "como funcionas") ->
-                "Soy Pepe, pastor de toda la vida. No soy una IA: echo las cuentas con tus datos de la app, con reglas fijas, y nada sale de tu móvil."
+                "Soy tu vaca. Ahora mismo contesto con reglas fijas y tus datos, sin salir del móvil. Si conectas la IA en Ajustes, te entiendo mucho mejor."
             has("chiste", "broma", "algo gracioso") -> listOf(
                 "¿Sabes por qué las vacas no usan tarjeta? Porque prefieren pagar a pezuña.",
                 "Una oveja le dice a otra: \"¿ahorras?\". Y la otra: \"Beeee… lo intento\".",
@@ -197,7 +197,7 @@ object PepeBot {
         val vs = t?.let {
             when {
                 abs(it.diff) < 10 -> "Vas como en un mes normal a estas alturas."
-                it.diff > 0 -> "Vas ${f(it.diff)} por encima de tu mes típico a día ${it.today}: ojo, que el rebaño se desmanda."
+                it.diff > 0 -> "Vas ${f(it.diff)} por encima de tu mes típico a día ${it.today}: ojo, que se te va la leche."
                 else -> "Vas ${f(-it.diff)} por debajo de tu mes típico a día ${it.today}. Así me gusta."
             }
         } ?: ""
@@ -246,7 +246,7 @@ object PepeBot {
                 .forEach { tips += "En ${it.key.label.lowercase(ES)} llevas ${f(it.value)} este mes." }
         }
         SubscriptionChecker.of(d)?.takeIf { it.maxSaving >= 1 }?.let { tips += "Revisando suscripciones podrías ahorrar hasta ${f(it.maxSaving)} al mes." }
-        return if (tips.isEmpty()) "No veo nada desmadrado: tus gastos van en su sitio. Sigue así, que oveja que no se aleja no se pierde."
+        return if (tips.isEmpty()) "No veo nada desmadrado: tus gastos van en su sitio. Sigue así, que así da gusto pastar."
         else "Yo miraría esto:\n" + tips.joinToString("\n") { "• $it" }
     }
 

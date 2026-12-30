@@ -62,59 +62,6 @@ class FriendsWrappedTest {
         assertTrue(e.earned < 450 * 0.05 / 2)
     }
 
-    @Test fun wrappedSummarisesTheMonth() {
-        val cats = listOf(Category(1, "Necesidades", 50.0), Category(3, "Ahorro", 20.0, isSavings = true))
-        val m = YearMonth.from(today)
-        val exp = listOf(
-            Expense(1, 1, 16.0, "Pádel", m.atDay(3).toEpochDay()),
-            Expense(2, 1, 16.0, "Pádel", m.atDay(10).toEpochDay()),
-            Expense(3, 1, 60.0, "Mercadona", m.atDay(12).toEpochDay()),
-            Expense(4, 1, 30.0, "Mercadona", m.minusMonths(1).atDay(5).toEpochDay()),
-        )
-        val d = FinanceData(
-            today, listOf(Account(1, "Santander", AccountType.BANK, 700.0), Account(2, "Robinhood", AccountType.BANK_SAVINGS, 450.0)),
-            emptyList(), emptyList(), cats, exp, listOf(Income(1, null, 1500.0, "Nómina", m.atDay(2).toEpochDay(), 1)), emptyList(), emptyList(), emptyList(),
-        )
-        val w = Wrapped.of(d, m, listOf(Transfer(1, 1, 2, 250.0, "", m.atDay(4).toEpochDay())))
-        assertEquals(92.0, w.spent, 0.001)
-        assertEquals(1500.0 - 92.0, w.left, 0.001)
-        assertEquals("Mercadona", w.topPlace!!.first)
-        assertEquals(60.0, w.biggest!!.amount, 0.001)
-        assertEquals(250.0, w.saved, 0.001)
-        assertEquals(700.0, w.bank, 0.001)
-        assertEquals(20, w.daysElapsed)
-        assertEquals(17, w.noSpendDays)
-        assertEquals(30.0, w.prevSpent!!, 0.001)
-        assertNull(Wrapped.of(d, m.minusMonths(1)).prevSpent)
-    }
-
-    @Test fun newsImpactUsesYourNumbers() {
-        val d = FinanceData(
-            today,
-            listOf(Account(1, "Santander", AccountType.BANK, 700.0), Account(2, "Robinhood", AccountType.BANK_SAVINGS, 3000.0, interestRate = 5.0)),
-            listOf(com.caudal.finanzas.data.CryptoHolding(1, "ethereum", "ETH", "Ethereum", 1.0, 2000.0, 2500.0)),
-            emptyList(), listOf(Category(1, "Necesidades", 50.0)), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(),
-        )
-        val fmt: (Double) -> String = { "%.2f €".format(java.util.Locale.ROOT, it) }
-        val eth = NewsImpactAnalyzer.analyze("Ethereum cae un 7 % tras la salida de fondos", "", d, fmt)
-        assertTrue(eth.relevant)
-        assertEquals("Puede restarte dinero", eth.headline)
-        assertTrue(eth.lines.toString(), eth.lines.any { it.contains("perderías unos 175.00 €") && it.contains("6025.00 €") })
-        val bce = NewsImpactAnalyzer.analyze("El BCE baja los tipos de interés", "", d, fmt)
-        assertTrue(bce.lines.toString(), bce.lines.any { it.startsWith("Robinhood") && it.contains("12.50 €") && it.contains("0,25 puntos menos") })
-        val other = NewsImpactAnalyzer.analyze("Apple presenta un nuevo iPhone", "", d, fmt)
-        assertTrue(!other.relevant)
-    }
-
-    @Test fun newsWithoutAdsAndWithPhotos() {
-        val n = { t: String, u: String -> com.caudal.finanzas.data.NewsItem(t, "X", u, 0, "", "Economía") }
-        val svc = com.caudal.finanzas.data.NewsService
-        assertTrue(svc.isAd(n("Las mejores ofertas del Black Friday en móviles", "https://elpais.com/a")))
-        assertTrue(svc.isAd(n("Así ahorra una familia con su nuevo seguro", "https://elpais.com/escaparate/x")))
-        assertTrue(svc.isAd(n("Bitcoin y el futuro de los pagos", "https://es.beincrypto.com/x"), " Patrocinado "))
-        assertTrue(!svc.isAd(n("El Ibex 35 cae un 1 % lastrado por la banca", "https://expansion.com/mercados/x")))
-    }
-
     @Test fun rentIsMonthlyFixedAndStreakCountsDays() {
         val cats = listOf(Category(1, "Necesidades", 50.0))
         val m = YearMonth.from(today)
@@ -129,10 +76,8 @@ class FriendsWrappedTest {
         assertTrue(Budgeting.isFixed(exp[0], emptyList()))
         assertTrue(Budgeting.isFixed(exp[1], emptyList()))
         assertTrue(!Budgeting.isFixed(exp[2], emptyList()))
-        // El resumen del mes (Wrapped) no cuenta el alquiler, pero lo dice aparte.
-        val w = Wrapped.of(d, m)
-        assertEquals(110.0, w.spent, 0.001)
-        assertEquals(1000.0, w.fixed, 0.001)
+        // Lo gastado sin alquiler ni fijos.
+        assertEquals(110.0, exp.filter { !Budgeting.isFixed(it, emptyList()) }.sumOf { it.amount }, 0.001)
         // Racha con 30 €/día: hoy (10) y ayer (20) bien, anteayer sin gastos, hace 3 días 80 € → se rompe.
         val s = Streaks.of(d, 30.0)
         assertEquals(3, s.current)
@@ -172,23 +117,6 @@ class FriendsWrappedTest {
         assertEquals(SpendTag.SUPER, s.byTag.first().first)
         assertEquals("https://www.google.com/s2/favicons?domain=starbucks.es&sz=128", Merchants.logoUrl("STARBUCKS 0123 MADRID"))
         assertNull(Merchants.logoUrl("Bar Pepe"))
-    }
-
-    @Test fun buyCheckCountsWorkHours() {
-        val m = YearMonth.from(today)
-        val d = FinanceData(
-            today, listOf(Account(1, "Santander", AccountType.BANK, 900.0), Account(2, "Robinhood", AccountType.BANK_SAVINGS, 3000.0, interestRate = 5.0)),
-            emptyList(), emptyList(), listOf(Category(1, "Necesidades", 50.0)),
-            (1..4).map { Expense(it.toLong(), 1, 2.2, "Monster Energy", today.minusDays(it.toLong()).toEpochDay()) },
-            listOf(Income(1, null, 1600.0, "Nómina", m.atDay(2).toEpochDay(), 1)), emptyList(), emptyList(), emptyList(),
-        )
-        val fmt: (Double) -> String = { "%.2f €".format(java.util.Locale.ROOT, it) }
-        val c = BuyChecker.of("Camiseta Eme Studio", 25.0, d, null, null, null, fmt)
-        assertEquals(SpendTag.CLOTHES, c.tag)
-        // 1.600 € / 160 h = 10 €/h → 25 € son 2 h 30 min.
-        assertEquals("2 h 30 min", c.facts.first { it.title == "Horas de trabajo" }.value)
-        assertTrue(c.facts.any { it.value == "= 11 × Monster Energy" })
-        assertEquals(25 * 1.05, c.invested.first().second, 0.001)
     }
 
     @Test fun cryptoMovesAlertOnBigChangesOnly() {

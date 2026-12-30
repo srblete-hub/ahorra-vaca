@@ -20,13 +20,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Eco
@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Savings
@@ -69,10 +68,7 @@ import com.caudal.finanzas.ui.Avatar
 import com.caudal.finanzas.ui.FormSheet
 import com.caudal.finanzas.ui.LocalMoney
 import com.caudal.finanzas.ui.MCard
-import com.caudal.finanzas.ui.MintCard
-import com.caudal.finanzas.ui.Overline
 import com.caudal.finanzas.ui.P
-import com.caudal.finanzas.ui.ProgressLine
 import com.caudal.finanzas.ui.ScreenArgs
 import com.caudal.finanzas.ui.SectionTitle
 import com.caudal.finanzas.ui.SeriesColors
@@ -119,8 +115,6 @@ fun AchievementBadge(a: Achievement, size: Dp = 64.dp) {
 @Composable
 fun ProfileScreen(vm: FinanceViewModel, appVm: AppViewModel, settings: Settings, args: ScreenArgs) {
     val planning by vm.planning.collectAsStateWithLifecycle()
-    val socialVm: com.caudal.finanzas.social.SocialViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    val social by socialVm.state.collectAsStateWithLifecycle()
     val money = LocalMoney.current
     var editing by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Achievement?>(null) }
@@ -128,10 +122,6 @@ fun ProfileScreen(vm: FinanceViewModel, appVm: AppViewModel, settings: Settings,
     val p = planning ?: return
     val level = p.level
 
-    // Con sesión, el perfil público y los logros compartidos se mantienen al día solos.
-    androidx.compose.runtime.LaunchedEffect(social.signedIn, p.points, settings.handle, settings.userName, settings.avatarVersion, settings.shareMoneyAchievements) {
-        if (social.signedIn) socialVm.publish(p, settings)
-    }
     val unlocked = p.achievements.filter { it.unlocked }
         .sortedByDescending { settings.achievements[it.id] ?: 0L }
     val locked = p.achievements.filter { !it.unlocked }.sortedByDescending { it.progress }
@@ -159,19 +149,13 @@ fun ProfileScreen(vm: FinanceViewModel, appVm: AppViewModel, settings: Settings,
                 Spacer(Modifier.height(12.dp))
                 // Tu propio perfil lleva el tick azul de verificado; el lápiz edita nombre y @.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    com.caudal.finanzas.social.NameWithBadge(settings.userName.ifBlank { "Tu nombre" }, true, fontSize = 30)
+                    NameWithBadge(settings.userName.ifBlank { "Tu nombre" }, true, fontSize = 30)
                     Spacer(Modifier.width(8.dp))
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(P.gain.copy(alpha = 0.14f)).clickable { editing = true },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Edit, "Editar perfil", Modifier.size(16.dp), tint = P.gain) }
                 }
-                Text(
-                    if (settings.handle.isNotBlank()) "@${settings.handle}" else "Elige tu @",
-                    fontSize = 16.sp,
-                    color = if (settings.handle.isNotBlank()) P.muted else SeriesColors[1],
-                    modifier = Modifier.clickable { editing = true },
-                )
             }
         }
 
@@ -191,28 +175,12 @@ fun ProfileScreen(vm: FinanceViewModel, appVm: AppViewModel, settings: Settings,
             val friends = remember(settings.debtsRaw, settings.tricountRaw) {
                 com.caudal.finanzas.domain.Debts.people(com.caudal.finanzas.domain.Debts.parse(settings.debtsRaw), com.caudal.finanzas.domain.Debts.parseTricount(settings.tricountRaw)).size
             }
-            val months = remember(p.data) { p.data.expenses.map { java.time.YearMonth.from(java.time.LocalDate.ofEpochDay(it.epochDay)) }.distinct().size }
             Column {
                 Text("Tu actividad", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = P.muted, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ActivityTile(Icons.Filled.Groups, "$friends", "Amigos", Modifier.weight(1f))
                     ActivityTile(Icons.Filled.EmojiEvents, "${unlocked.size}", "Logros", Modifier.weight(1f))
-                    ActivityTile(Icons.Filled.AutoAwesome, "$months", "Wrappeds", Modifier.weight(1f)) { args.onOpen(com.caudal.finanzas.ui.Overlay.WRAPPED) }
                 }
-            }
-        }
-
-        // ---------- Wrapped del mes ----------
-        item {
-            val mName = java.time.YearMonth.now().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.forLanguageTag("es-ES"))
-            Column(
-                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
-                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF60A5FA), Color(0xFF2563EB), Color(0xFF0B1E4F))))
-                    .clickable { args.onOpen(com.caudal.finanzas.ui.Overlay.WRAPPED) }.padding(24.dp),
-            ) {
-                Text("Tu wrapped", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
-                Text("Tu $mName, en tarjetas", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                Text("Tus números del mes, al día, y una ficha para compartir →", fontSize = 14.sp, color = Color.White.copy(alpha = 0.9f))
             }
         }
 
@@ -252,15 +220,6 @@ fun ProfileScreen(vm: FinanceViewModel, appVm: AppViewModel, settings: Settings,
             }
         }
 
-        // ---------- Amigos ----------
-        item {
-            SectionTitle("Amigos") {
-                if (social.signedIn) TextButton(onClick = socialVm::refresh) { Text("Actualizar", color = P.accent) }
-            }
-        }
-        item {
-            com.caudal.finanzas.social.FriendsSection(social, settings.handle.isNotBlank(), socialVm, onEditProfile = { editing = true })
-        }
     }
 
     if (editing) EditProfileSheet(settings, appVm, onDone = { editing = false })
@@ -292,22 +251,13 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun EditProfileSheet(settings: Settings, appVm: AppViewModel, onDone: () -> Unit) {
     var name by remember { mutableStateOf(settings.userName) }
-    var handle by remember { mutableStateOf(settings.handle) }
-    val clean = handle.trim().removePrefix("@").lowercase()
-    val valid = clean.isEmpty() || AppViewModel.HANDLE_REGEX.matches(clean)
     FormSheet(
         "Editar perfil", onDone,
-        onPrimary = { appVm.setName(name); appVm.setHandle(clean); onDone() },
-        primaryEnabled = name.isNotBlank() && valid,
+        onPrimary = { appVm.setName(name); onDone() },
+        primaryEnabled = name.isNotBlank(),
         onDelete = if (settings.avatarVersion != 0L) ({ appVm.removeAvatar() }) else null,
     ) {
         TextInput(name, { name = it }, "Nombre")
-        TextInput(handle, { handle = it.replace(" ", "") }, "Tu @ (por ejemplo: alex.ahorra)")
-        Text(
-            if (valid) "Así te encontrarán tus amigos: @${clean.ifBlank { "tu_nombre" }}"
-            else "Entre 3 y 20 caracteres: letras minúsculas, números, punto o guion bajo.",
-            style = MaterialTheme.typography.bodySmall, color = if (valid) P.muted else P.loss,
-        )
         if (settings.avatarVersion != 0L) Text("\"Borrar\" quita tu foto de perfil.", style = MaterialTheme.typography.bodySmall, color = P.muted)
     }
 }
@@ -447,5 +397,14 @@ private fun ActivityTile(icon: ImageVector, value: String, label: String, modifi
             Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = P.ink)
         }
         Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = P.ink, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Nombre con el tick azul al lado. */
+@Composable
+private fun NameWithBadge(name: String, verified: Boolean, fontSize: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(name, fontSize = fontSize.sp, fontWeight = FontWeight.ExtraBold, color = P.ink, maxLines = 1)
+        if (verified) { Spacer(Modifier.width(4.dp)); Icon(Icons.Filled.Verified, "Verificado", Modifier.size((fontSize * 1.05).dp), tint = Color(0xFF1D9BF0)) }
     }
 }

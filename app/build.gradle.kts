@@ -6,14 +6,6 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-// Claves de Supabase (parte social). Van en supabase.properties, fuera de git:
-//   url=https://xxxx.supabase.co
-//   anonKey=eyJ...
-// Sin ese archivo la app funciona igual, solo que sin amigos.
-val supabase = Properties().apply {
-    rootProject.file("supabase.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
-}
-
 android {
     namespace = "com.caudal.finanzas"
     compileSdk = 36
@@ -27,8 +19,6 @@ android {
         versionName = "0.3.0"
         // Solo procesadores de móvil: el lector de tickets pesa ~11 MB por cada uno y los de emulador (x86) sobran.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
-        buildConfigField("String", "SUPABASE_URL", "\"${supabase.getProperty("url", "").trim().trimEnd('/')}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabase.getProperty("anonKey", "").trim()}\"")
     }
 
     // Hasta tener clave propia, la release se firma con la clave de debug de este ordenador,

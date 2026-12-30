@@ -193,8 +193,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         /** Todos los objetivos por prioridad (el primero es [goal]). */
         val goals: List<com.caudal.finanzas.domain.GoalStatus> = emptyList(),
         val goalList: List<com.caudal.finanzas.domain.Goal> = emptyList(),
-        /** Edad financiera (null sin año de nacimiento). */
-        val age: com.caudal.finanzas.domain.FinancialAge? = null,
         /** Rueda: cuánto puedes gastar en cada tipo de gasto al mes. */
         val budget: com.caudal.finanzas.domain.SpendingBudget? = null,
         val limits: Map<com.caudal.finanzas.domain.SpendTag, com.caudal.finanzas.domain.TagLimit> = emptyMap(),
@@ -295,25 +293,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** "¿De qué se está hablando?": estado de la carga y resultado (se refresca como mucho cada 30 min). */
-    private val _buzz = MutableStateFlow<Pair<Boolean, com.caudal.finanzas.domain.Buzz?>>(false to null)
-    val buzz: StateFlow<Pair<Boolean, com.caudal.finanzas.domain.Buzz?>> = _buzz.asStateFlow()
-    private var buzzAt = 0L
-
-    fun loadBuzz(force: Boolean = false) {
-        if (_buzz.value.first || (!force && _buzz.value.second != null && System.currentTimeMillis() - buzzAt < 30 * 60_000)) return
-        _buzz.value = true to _buzz.value.second
-        viewModelScope.launch {
-            val trending = runCatching { PriceService.trending() }.getOrDefault(emptyList())
-            val posts = listOf("CryptoCurrency", "CryptoMarkets").flatMap { runCatching { PriceService.redditHot(it) }.getOrDefault(emptyList()) }
-                .distinctBy { it.url }
-            val mine = crypto.value.map { Triple(it.coinId, it.symbol, it.name) }
-            val result = if (trending.isEmpty() && posts.isEmpty()) null else com.caudal.finanzas.domain.BuzzAnalyzer.analyze(posts, trending, mine)
-            if (result != null) buzzAt = System.currentTimeMillis()
-            _buzz.value = false to (result ?: _buzz.value.second)
-            if (result == null) _messages.emit("Sin conexión: no he podido ver de qué se habla ahora mismo.")
-        }
-    }
     private fun goals() = com.caudal.finanzas.domain.GoalList.parse(prefs.settings.value.goalsRaw)
     private fun saveGoals(list: List<com.caudal.finanzas.domain.Goal>) = prefs.setGoals(com.caudal.finanzas.domain.GoalList.format(list))
 
@@ -333,7 +312,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         list.add(to, list.removeAt(index))
         saveGoals(list)
     }
-    fun setBirthYear(year: Int) = prefs.setBirthYear(year)
 
     /** Fija (o con null, vuelve a automático) lo que quieres gastar en un tipo de gasto. */
     fun setTagLimit(tag: com.caudal.finanzas.domain.SpendTag, limit: com.caudal.finanzas.domain.TagLimit?) {
@@ -420,7 +398,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
             s.rolloverTags.mapNotNull { com.caudal.finanzas.domain.SpendTag.of(it) }.toSet(),
         )
         val budget = com.caudal.finanzas.domain.Budgeting.plan(data, bankPlan?.saveGoal ?: (income * savingsPct / 100), limits, bankPlan, com.caudal.finanzas.domain.SavingProfile.weights(s.savingStyle, s.lifeGoals))
-        val age = if (s.birthYear > 1900) com.caudal.finanzas.domain.FinancialAging.evaluate(today.year - s.birthYear, data, goal) else null
 
         // Meses cerrados desde que hay datos, para los logros de constancia.
         val firstDay = (f.expenses.map { it.epochDay } + f.incomes.map { it.epochDay }).minOrNull()
@@ -440,7 +417,7 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
                 splits = f.splits.size, healthGood = health.good,
             ),
         )
-        return Planning(wealth, forecast, safe, Comparison.compare(today, f.expenses, f.incomes, h.categories), achievements, data, bankPlan, goal, goals, goalList, age, budget, limits)
+        return Planning(wealth, forecast, safe, Comparison.compare(today, f.expenses, f.incomes, h.categories), achievements, data, bankPlan, goal, goals, goalList, budget, limits)
     }
 
     /** Logros recién conseguidos, para celebrarlos. */
@@ -460,15 +437,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
                             b.items.filter { it.monthly >= 20 }.associate { it.tag to it.monthly },
                         ).encode(),
                     )
-                }
-                // Guarda la puntuación de hoy de los tres círculos (para "qué ha cambiado desde la semana pasada").
-                runCatching {
-                    val fmt: (Double) -> String = { "%.0f €".format(it) }
-                    val pulse = com.caudal.finanzas.domain.PulseCalculator.of(p.data, p.budget, p.bankPlan, fmt)
-                    val circles = com.caudal.finanzas.domain.FinancialCircles.of(p.data, p.bankPlan, p.forecast, p.goals, pulse.margin, fmt)
-                    val history = com.caudal.finanzas.domain.FinancialCircles.decodeHistory(prefs.settings.value.circleHistory) +
-                        (java.time.LocalDate.now().toEpochDay() to circles.map { it.score })
-                    prefs.setCircleHistory(com.caudal.finanzas.domain.FinancialCircles.encodeHistory(history))
                 }
                 val known = prefs.settings.value.achievements
                 val fresh = p.achievements.filter { it.unlocked && it.id !in known }
@@ -719,22 +687,9 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
     fun setLargeAlert(v: Double) = prefs.setLargeAlert(v)
     fun setHiddenAccount(id: Long, hidden: Boolean) = prefs.setHiddenAccount(id, hidden)
     fun setActionState(id: String, state: String?) = prefs.setActionState(id, state)
-    fun setForecastB(events: List<com.caudal.finanzas.domain.LifeEvent>) = prefs.setForecastB(com.caudal.finanzas.domain.LifeEvent.encodeAll(events))
     fun setFontScale(v: Float) = prefs.setFontScale(v)
     fun clearNotices() = prefs.clearNotices()
     fun noticesSeen() = prefs.setNoticesSeen(System.currentTimeMillis())
-    fun completeLesson(l: com.caudal.finanzas.domain.Lesson) {
-        if (l.id in prefs.settings.value.lessonsDone) return
-        prefs.addLesson(l.id)
-        viewModelScope.launch { _messages.emit("¡Correcto! La vaca te da ${l.litres} ${if (l.litres == 1) "litro" else "litros"} de leche") }
-    }
-
-    /** Lo que pasaste a Revolut: dices en qué se gastó y queda con su tipo ("Revolut · Ocio"). */
-    fun assignRevolut(e: Expense, tag: com.caudal.finanzas.domain.SpendTag) = viewModelScope.launch {
-        val cat = com.caudal.finanzas.domain.Classifier.bucketFor(tag, categories.value) ?: e.categoryId
-        dao.saveExpense(e.copy(tag = tag.name, note = "Revolut · ${tag.label}", categoryId = cat))
-    }
-
     /** Deslizar para refrescar en la ficha: vuelve a pedir precio, gráfico y estadísticas (gratis). */
     fun reloadAsset(symbol: String, id: String, isCrypto: Boolean, days: Int, candles: Boolean, cur: String?) {
         val pre = "$symbol:"
@@ -816,8 +771,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { _messages.emit("Listo: ${list.size} límites puestos con tus últimos 6 meses") }
     }
 
-    fun setForecast(events: List<com.caudal.finanzas.domain.LifeEvent>, target: Double) =
-        prefs.setForecast(com.caudal.finanzas.domain.LifeEvent.encodeAll(events), target)
 
     /** Cambia el icono de la app en la pantalla del móvil: activa su alias del manifiesto y apaga los demás. */
     fun setAppIcon(id: String) {
@@ -831,11 +784,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
         prefs.setAppIcon(id)
     }
 
-    fun skipRoundUp(week: Long) = prefs.setRoundUpWeek(week)
-    fun moveRoundUp(fromId: Long, toId: Long, amount: Double, week: Long) {
-        prefs.setRoundUpWeek(week)
-        moveMoney(fromId, toId, amount, "Hucha de redondeo")
-    }
     /** Empieza un viaje hoy (sustituye al que esté en marcha). */
     fun startTrip(name: String, budget: Double, days: Int) {
         val today = java.time.LocalDate.now().toEpochDay()
@@ -851,23 +799,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
     fun moveMoney(fromId: Long, toId: Long, amount: Double, note: String) = viewModelScope.launch {
         dao.saveTransfer(com.caudal.finanzas.data.Transfer(fromAccountId = fromId, toAccountId = toId, amount = amount, note = note, epochDay = java.time.LocalDate.now().toEpochDay()))
         _messages.emit("Apuntado: ${"%.0f".format(amount)} € al ahorro")
-    }
-
-    // ---------- Noticias de hoy (RSS gratis) ----------
-    fun seenNews(): Set<String> = prefs.seenNews()
-    fun markNewsSeen(url: String) = prefs.markNewsSeen(url.hashCode().toString())
-    private val _news = MutableStateFlow<Pair<Boolean, List<com.caudal.finanzas.data.NewsItem>?>>(false to null)
-    val news: StateFlow<Pair<Boolean, List<com.caudal.finanzas.data.NewsItem>?>> = _news.asStateFlow()
-    private var newsAt = 0L
-    fun loadNews(force: Boolean = false) {
-        if (_news.value.first) return
-        if (!force && _news.value.second != null && System.currentTimeMillis() - newsAt < 15 * 60_000) return
-        _news.value = true to _news.value.second
-        viewModelScope.launch {
-            val list = runCatching { com.caudal.finanzas.data.NewsService.today() }.getOrNull()
-            if (list != null) newsAt = System.currentTimeMillis()
-            _news.value = false to (list ?: _news.value.second)
-        }
     }
 
     // ---------- Dónde comprar una cripto ----------
@@ -897,15 +828,6 @@ class FinanceViewModel(app: Application) : AndroidViewModel(app) {
                     sparks.filter { "${it.symbol}:1" !in _history.value }.associate { "${it.symbol}:1" to it.spark }
             }
         }
-    }
-
-    // ---------- Acciones vistas hace poco ----------
-    private val _recentTickers = MutableStateFlow(prefs.recentTickers())
-    val recentTickers: StateFlow<List<String>> = _recentTickers.asStateFlow()
-    fun markViewed(ticker: String) {
-        val list = (listOf(ticker) + _recentTickers.value.filter { it != ticker }).take(8)
-        _recentTickers.value = list
-        prefs.setRecentTickers(list)
     }
 
     // ---------- Ingresos variables confirmados y cuentas con amigos ----------

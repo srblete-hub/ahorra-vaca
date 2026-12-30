@@ -39,13 +39,6 @@ class CategoriesTest {
         assertTrue(r == null || r.insights.none { it.tag == SpendTag.TRANSPORT })
     }
 
-    @Test fun revolutTopUpAsksWhereItWent() {
-        val e = Expense(1, 1, 30.0, "Revolut", today.minusDays(1).toEpochDay())
-        assertEquals(1, RevolutAsk.pending(data(listOf(e))).size)
-        val done = e.copy(note = "Revolut · Ocio", tag = SpendTag.LEISURE.name)
-        assertTrue(RevolutAsk.pending(data(listOf(done))).isEmpty())
-    }
-
     @Test fun importedDictionaryWithoutFalsePositives() {
         assertEquals(SpendTag.PETS, Classifier.guess("Peluqueria canina Luna"))
         assertEquals(SpendTag.SUPER, Classifier.guess("Frutas y verduras Paco"))

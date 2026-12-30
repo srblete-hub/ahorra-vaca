@@ -7,7 +7,7 @@ package com.caudal.finanzas.domain
 object HomePhrases {
     val ALL: List<String> = listOf(
         // La vaca y el prado
-        "¿Echamos un ojo al rebaño?",
+        "¿Echamos un ojo al prado?",
         "La vaca vigila, tú decides.",
         "Hoy la vaca está de buen humor. ¿Y tus cuentas?",
         "Menos gastos tontos, más leche en la nevera.",

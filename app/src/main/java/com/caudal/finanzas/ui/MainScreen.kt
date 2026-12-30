@@ -4,20 +4,15 @@ import kotlinx.coroutines.launch
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,17 +31,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.DonutLarge
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
@@ -63,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -84,28 +74,19 @@ import com.caudal.finanzas.ui.screens.WealthScreen
 import com.caudal.finanzas.ui.screens.FutureScreen
 import com.caudal.finanzas.ui.screens.ProfileScreen
 import com.caudal.finanzas.ui.screens.AccountScreen
-import com.caudal.finanzas.ui.screens.InsightsScreen
-import com.caudal.finanzas.ui.screens.ChatScreen
-import com.caudal.finanzas.ui.screens.SimulatorScreen
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.CallSplit
-import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Grass
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TaskAlt
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.blur
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -116,11 +97,10 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 
 enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Inicio", Icons.Filled.Home),
-    PEPE("Pepe", Icons.Filled.AutoAwesome),
+    PEPE("La vaca", Icons.Filled.AutoAwesome),
     WEALTH("Patrimonio", Icons.Filled.DonutLarge),
     BUDGET("Presupuesto", Icons.Filled.PieChart),
     INVEST("Inversión", Icons.AutoMirrored.Filled.TrendingUp),
@@ -131,7 +111,7 @@ private val Tab.barLabel get() = if (this == Tab.BUDGET) "Movimientos" else labe
 private val BAR = listOf(Tab.HOME, Tab.PEPE, Tab.BUDGET)
 
 /** Pantallas que se abren por encima de las pestañas. */
-enum class Overlay { INSIGHTS, CHAT, SIMULATOR, AGE, PURCHASE, WRAPPED, NEWS, STREAK, MILK, PET, ACTIONS, FORECAST, INBOX, WEEK, LEARN, SEARCH }
+enum class Overlay { STREAK, MILK, PET, ACTIONS, INBOX, SEARCH }
 
 /** Lo común a todas las pestañas: márgenes, abrir formularios y los botones de la cabecera. */
 data class ScreenArgs(
@@ -163,7 +143,6 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
     val splits by vm.splits.collectAsStateWithLifecycle()
     val planning by vm.planning.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Editing?>(null) }
-    var pepeAsk by remember { mutableStateOf<String?>(null) }
     val subscriptions = remember(planning?.data) { planning?.data?.let { d -> com.caudal.finanzas.domain.BillReminders.upcoming(d, d.bills.filter(com.caudal.finanzas.domain.BillReminders::isSubscription)) }.orEmpty() }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var celebrate by remember { mutableStateOf<List<com.caudal.finanzas.domain.Achievement>>(emptyList()) }
@@ -314,17 +293,8 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                 BackHandler { openHolding = null }
                 com.caudal.finanzas.ui.screens.HoldingDetailScreen(vm, shown.removePrefix("holding:"), settings.dayChanges, onEdit = { editing = it }, onBack = { openHolding = null })
             } else if (shown.startsWith("overlay:")) {
-                // Atrás vuelve a la pantalla de la que vienes (Tu futuro → Tu plan, simulador → análisis, tienda → prado).
-                BackHandler { overlay = when (overlay) { Overlay.FORECAST, Overlay.WEEK, Overlay.LEARN -> Overlay.ACTIONS; Overlay.SIMULATOR -> Overlay.INSIGHTS; else -> null } }
-                val onEdit: (Editing) -> Unit = { editing = it }
+                BackHandler { overlay = null }
                 when (Overlay.valueOf(shown.removePrefix("overlay:"))) {
-                    Overlay.INSIGHTS -> InsightsScreen(vm, settings, onEdit, onOpen = { overlay = it }, onBack = { overlay = null })
-                    Overlay.CHAT -> ChatScreen(vm, onEdit, onBack = { overlay = null })
-                    Overlay.SIMULATOR -> SimulatorScreen(vm, onBack = { overlay = Overlay.INSIGHTS })
-                    Overlay.PURCHASE -> com.caudal.finanzas.ui.screens.PurchaseScreen(vm, onBack = { overlay = null })
-                    Overlay.AGE -> com.caudal.finanzas.ui.screens.FinancialAgeScreen(vm, onEdit, onBack = { overlay = null })
-                Overlay.WRAPPED -> com.caudal.finanzas.ui.screens.WrappedScreen(vm, settings.userName, onBack = { overlay = null })
-                Overlay.NEWS -> com.caudal.finanzas.ui.screens.NewsScreen(vm, onBack = { overlay = null })
                 Overlay.STREAK -> com.caudal.finanzas.ui.screens.StreakScreen(settings, onBack = { overlay = null })
                 Overlay.MILK -> {
                     val planning by vm.planning.collectAsStateWithLifecycle()
@@ -355,55 +325,17 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                                     com.caudal.finanzas.domain.ActionTarget.WEALTH -> { overlay = null; tab = Tab.WEALTH }
                                     com.caudal.finanzas.domain.ActionTarget.SUBSCRIPTIONS -> { overlay = null; tab = Tab.HOME; homeRequest = "subs" }
                                     com.caudal.finanzas.domain.ActionTarget.LIMITS -> { overlay = null; tab = Tab.BUDGET }
-                                    com.caudal.finanzas.domain.ActionTarget.INSIGHTS -> overlay = Overlay.INSIGHTS
                                     com.caudal.finanzas.domain.ActionTarget.NONE -> {}
                                 }
                             },
-                            onForecast = { overlay = Overlay.FORECAST },
                             onBack = { overlay = null },
                             states = settings.actionStates, onState = { id, st -> vm.setActionState(id, st) },
                             flow = remember(p.data) { com.caudal.finanzas.domain.MoneyFlows.of(p.data) },
-                            onWeek = { overlay = Overlay.WEEK }, onLearn = { overlay = Overlay.LEARN }, lessonsDone = settings.lessonsDone.size,
                         )
                     }
                 }
                 Overlay.SEARCH -> com.caudal.finanzas.ui.penny.SearchScreen(allExpenses, incomes, onExpense = { editing = Editing.ExpenseForm(it) }, onIncome = { editing = Editing.IncomeForm(it) }, onBack = { overlay = null })
                 Overlay.INBOX -> com.caudal.finanzas.ui.screens.InboxScreen(com.caudal.finanzas.domain.Notices.parse(settings.noticesRaw), onClear = { vm.clearNotices() }, onBack = { overlay = null })
-                Overlay.LEARN -> com.caudal.finanzas.ui.screens.LearnScreen(settings.lessonsDone, onCorrect = { vm.completeLesson(it) }, onBack = { overlay = null })
-                Overlay.WEEK -> {
-                    val planning by vm.planning.collectAsStateWithLifecycle()
-                    planning?.let { p ->
-                        val d = p.data
-                        val days = (6 downTo 0).map { d.today.minusDays(it.toLong()) }.map { day ->
-                            day to d.spending.filter { it.epochDay == day.toEpochDay() && !com.caudal.finanzas.domain.Budgeting.isFixed(it, d.bills) }.sumOf { it.amount }
-                        }
-                        val money = com.caudal.finanzas.ui.LocalMoney.current
-                        val upcoming = com.caudal.finanzas.domain.BillReminders.upcoming(d).filter { it.daysFrom(d.today) in 0..7 }.map { it.bill.name to money.format(it.bill.amount) }
-                        val invested = d.wealth.invested
-                        val today = d.stocks.sumOf { s -> s.shares * s.price * ((settings.dayChanges[s.ticker] ?: 0.0) / (100 + (settings.dayChanges[s.ticker] ?: 0.0))) } +
-                            d.crypto.sumOf { c -> c.amount * c.price * ((settings.dayChanges[c.symbol] ?: 0.0) / (100 + (settings.dayChanges[c.symbol] ?: 0.0))) }
-                        com.caudal.finanzas.ui.screens.WeekStoriesScreen(
-                            com.caudal.finanzas.domain.WeekRecaps.of(d), days, d.snapshots.sortedBy { it.epochDay }.takeLast(60).map { it.total } + d.wealth.total,
-                            upcoming, if (invested > 0) invested to today else null, onBack = { overlay = Overlay.ACTIONS },
-                        )
-                    }
-                }
-                // Tu futuro: patrimonio a 30 años con hitos de vida y probabilidad de llegar a la meta.
-                Overlay.FORECAST -> {
-                    val planning by vm.planning.collectAsStateWithLifecycle()
-                    planning?.let { p ->
-                        val base = com.caudal.finanzas.domain.ForecastInput(
-                            p.data.wealth.total, p.data.wealth.invested, p.data.monthlyIncome,
-                            com.caudal.finanzas.domain.ActionPlanner.averageMonthlySpend(p.data), emptyList(),
-                        )
-                        com.caudal.finanzas.ui.screens.ForecastScreen(
-                            base, com.caudal.finanzas.domain.LifeEvent.parseAll(settings.forecastRaw), settings.forecastTarget,
-                            onSave = { e, t -> vm.setForecast(e, t) },
-                            onBack = { overlay = Overlay.ACTIONS },
-                            eventsB = com.caudal.finanzas.domain.LifeEvent.parseAll(settings.forecastRawB), onSaveB = { vm.setForecastB(it) },
-                        )
-                    }
-                }
                 // El prado: la vaca como un juego (darle leche, misiones para ganar más).
                 Overlay.PET -> {
                     val planning by vm.planning.collectAsStateWithLifecycle()
@@ -423,7 +355,7 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                                 com.caudal.finanzas.domain.Challenges.byId(id)?.let { c -> day.toLongOrNull()?.let { com.caudal.finanzas.domain.Challenges.status(pl.data, c, java.time.LocalDate.ofEpochDay(it), perDay) } }
                             }
                             if (active != null && !active.done && active.failedOn == null) {
-                                add(com.caudal.finanzas.ui.screens.PetQuest("Reto: ${active.challenge.title}", "Día ${active.day} de ${active.challenge.days}", active.challenge.litres, active.progress.toFloat()))
+                                add(com.caudal.finanzas.ui.screens.PetQuest("Reto: ${active.challenge.title}", "Día ${active.day} de ${active.challenge.days}", active.challenge.litres, active.progress.toFloat(), "Dejar el reto") { vm.dropChallenge() })
                             } else com.caudal.finanzas.domain.Challenges.suggest(pl.data).firstOrNull()?.let { c ->
                                 add(com.caudal.finanzas.ui.screens.PetQuest("Reto: ${c.title}", c.hint, c.litres, 0f, "Empezar reto") { vm.startChallenge(c.id) })
                             }
@@ -472,7 +404,7 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                         onOpenSettings = { showSettings = true }, onStartSetup = { appVm.setOnboardingDone(false) },
                         onOpenFuture = { showFuture = true }, onOpenTab = { tab = it }, onOpenInvest = { investKind = it; tab = Tab.INVEST },
                         request = homeRequest, onRequestDone = { homeRequest = null },
-                        onHide = { appVm.setHideAmounts(!settings.hideAmounts) }, onPepe = { q -> tab = Tab.PEPE; pepeAsk = q },
+                        onHide = { appVm.setHideAmounts(!settings.hideAmounts) },
                         quickActions = listOf(
                             com.caudal.finanzas.ui.penny.QuickAction("Añadir", Icons.Filled.Add) { editing = Editing.Chooser },
                             com.caudal.finanzas.ui.penny.QuickAction("Mover", Icons.Filled.SwapHoriz) {
@@ -485,13 +417,6 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                     )
                     Tab.PEPE -> {
                         val ctx = planning?.let { pl -> com.caudal.finanzas.domain.PepeBot.Ctx(pl.data, com.caudal.finanzas.domain.CashPlanner.of(pl.data, settings.bankBuffer), pl.goals.firstOrNull(), settings.userName, MoneyFormat(settings.currency, settings.hideAmounts)::format) }
-                        // Una pregunta que viene de Inicio se hace al llegar.
-                        LaunchedEffect(pepeAsk, ctx != null) {
-                            val q = pepeAsk ?: return@LaunchedEffect; if (ctx == null) return@LaunchedEffect
-                            pepeAsk = null
-                            if (q.isNotBlank()) vm.pepe.ask(q) { com.caudal.finanzas.domain.PepeBot.answer(it, ctx) }
-                            else com.caudal.finanzas.domain.PepeBot.tips(ctx).firstOrNull()?.let { tip -> if (vm.pepe.items.none { (it as? com.caudal.finanzas.pepe.PepeItem.Said)?.text == tip }) vm.pepe.say(tip) }
-                        }
                         com.caudal.finanzas.ui.penny.AssistantScreen(
                             vm.pepe, pepeConfig.hasKey, ctx, subscriptions, status,
                             onReview = { review = true },
@@ -559,20 +484,14 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
                         com.caudal.finanzas.ui.penny.MenuEntry("Suscripciones", Icons.Filled.Autorenew) { go { tab = Tab.HOME; homeRequest = "subs" } },
                         com.caudal.finanzas.ui.penny.MenuEntry("Próximos cobros", Icons.Filled.CalendarMonth) { go { showFuture = true } },
                         com.caudal.finanzas.ui.penny.MenuEntry("Tu plan", Icons.Filled.TaskAlt) { go { overlay = Overlay.ACTIONS } },
-                        com.caudal.finanzas.ui.penny.MenuEntry("Tu futuro", Icons.Filled.Timeline) { go { overlay = Overlay.FORECAST } },
-                        com.caudal.finanzas.ui.penny.MenuEntry("Análisis", Icons.Filled.Insights) { go { overlay = Overlay.INSIGHTS } },
-                        com.caudal.finanzas.ui.penny.MenuEntry("¿Me lo compro?", Icons.Filled.ShoppingCart) { go { overlay = Overlay.PURCHASE } },
                     )),
                     com.caudal.finanzas.ui.penny.MenuGroup("Tu vaca", listOf(
                         com.caudal.finanzas.ui.penny.MenuEntry("El prado", Icons.Filled.Grass) { go { overlay = Overlay.PET } },
                         com.caudal.finanzas.ui.penny.MenuEntry("Racha", Icons.Filled.LocalFireDepartment) { go { overlay = Overlay.STREAK } },
                         com.caudal.finanzas.ui.penny.MenuEntry("Tienda", Icons.Filled.Storefront) { go { overlay = Overlay.MILK } },
-                        com.caudal.finanzas.ui.penny.MenuEntry("Aprende", Icons.Filled.School) { go { overlay = Overlay.LEARN } },
                     )),
                     com.caudal.finanzas.ui.penny.MenuGroup("Y además", listOf(
                         com.caudal.finanzas.ui.penny.MenuEntry("Perfil", Icons.Filled.Person) { go { tab = Tab.PROFILE } },
-                        com.caudal.finanzas.ui.penny.MenuEntry("Noticias", Icons.Outlined.Newspaper) { go { overlay = Overlay.NEWS } },
-                        com.caudal.finanzas.ui.penny.MenuEntry("Tu semana", Icons.Filled.AutoStories) { go { overlay = Overlay.WEEK } },
                         com.caudal.finanzas.ui.penny.MenuEntry("Ajustes", Icons.Filled.Settings) { go { showSettings = true } },
                     )),
                 ),
@@ -714,7 +633,6 @@ fun MainScreen(appVm: AppViewModel, activity: FragmentActivity) {
             Editing.ProfileForm -> com.caudal.finanzas.ui.screens.SavingProfileSheet(
                 settings.savingStyle, settings.lifeGoals, settings.bankBuffer, onSave = { st, g, b -> vm.setSavingProfile(st, g); vm.setBankBuffer(b); close() }, onDismiss = close,
             )
-            Editing.AgeForm -> com.caudal.finanzas.ui.screens.AgeSheet(settings.birthYear, onSave = { vm.setBirthYear(it); close() }, onDismiss = close)
             Editing.PlanForm -> PlanSheet(settings.planName, settings.planReserve, settings.currency, onSave = { n, a -> vm.setPlan(n, a); close() }, onDismiss = close)
             is Editing.BalanceForm -> BalanceSheet(e.account, settings.currency, onSave = { vm.setBalance(e.account, it); close() }, onDismiss = close)
             Editing.ImportPick -> {}

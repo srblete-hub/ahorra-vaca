@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.CurrencyBitcoin
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Group
 import com.caudal.finanzas.data.Settings
@@ -117,7 +116,6 @@ sealed interface Editing {
     data object BankPlanForm : Editing
     data object PlanForm : Editing
     data class GoalForm(val index: Int? = null) : Editing
-    data object AgeForm : Editing
     data object ProfileForm : Editing
     /** Convertir un gasto en un traspaso entre tus cuentas. */
     data class ConvertTransfer(val expense: Expense) : Editing
